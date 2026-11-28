@@ -64,7 +64,7 @@ final class PromptResolverTest extends TestCase
 
         $config = $this->createMock(Config::class);
         $config->method('getProductPrompt')
-            ->with('description')
+            ->with('description', 1)
             ->willReturn('default config prompt');
 
         $resolver = new PromptResolver($collectionFactory, $config);
