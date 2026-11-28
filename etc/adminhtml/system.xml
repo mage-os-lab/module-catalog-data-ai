@@ -92,6 +92,11 @@
                     <label>Presence Penalty</label>
                     <comment>From -2.0 to 2.0: How much to encourage word variety in the response.</comment>
                 </field>
+                <field id="context_value_max_length" translate="label comment" type="text" sortOrder="40" showInDefault="1" canRestore="1">
+                    <label>Product Context Max Value Length</label>
+                    <comment><![CDATA[Maximum character length for each product attribute value included as AI context. Set to 0 to disable truncation.]]></comment>
+                    <validate>validate-zero-or-greater validate-digits</validate>
+                </field>
             </group>
         </section>
     </system>
