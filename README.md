@@ -52,6 +52,24 @@ composer require mage-os/module-catalog-data-ai
 php bin/magento setup:upgrade
 ```
 
+### Upgrading from 1.0
+
+The package is now called `mage-os/module-catalog-data-ai` (it was `mageos/module-catalog-data-ai`):
+
+```bash
+composer remove mageos/module-catalog-data-ai --no-update
+composer require mage-os/module-catalog-data-ai:^2.0
+php bin/magento setup:upgrade
+```
+
+`setup:upgrade` carries the 1.0 settings over:
+
+- Prompts you changed under **Product Fields Auto-Generation** move into the new **Attribute Prompts** table, and a
+  prompt you emptied stays off. Attributes you left at their default get the 2.0 default prompts, which now also
+  cover the meta title, meta keywords and meta description.
+- The OpenAI API key, which 1.0 saved in plain text, is encrypted. A key kept in `app/etc/env.php` is not rewritten:
+  set it again with `bin/magento config:set --lock-env catalog_ai/settings/openai_key <key>`.
+
 ## ⚙️ Configuration
 
 ### 1. Basic Setup
@@ -75,14 +93,17 @@ Under **Product Fields Auto-Generation**, configure any text-compatible product 
 
 **Attribute dropdown** is filtered to `text`, `textarea`, and `texteditor` frontend inputs.
 
-**Default prompts** ship for `short_description` and `description`:
+**Default prompts** ship for these attributes. Remove a row to stop generating that attribute:
 
 | Attribute | Default Prompt |
 |-----------|----------------|
-| `short_description` | "write a very short product description for {{name}} to highlight reasoning for purchase, under 100 words" |
-| `description` | "write a detailed product description for {{name}} with features in bullet list, under 1000 words" |
+| `short_description` | "Write a short product description for {{name}} that highlights the main reason to buy it. Under 100 words. Plain prose, no headings or bullet lists." |
+| `description` | "Write a detailed product description for {{name}}. Open with a one-sentence hook. Follow with 4-6 bullet points covering the key features and benefits. Close with a short paragraph on use cases. Under 1000 words." |
+| `meta_title` | "Write an SEO meta title for the product {{name}}. Under 60 characters. Include the product name near the start. No quotes, no trailing punctuation." |
+| `meta_keyword` | "Write 5 to 10 SEO keywords for the product {{name}}, derived from its name and short description: {{short_description}}. Return a single comma-separated list. Lowercase. No duplicates, no hashtags, no trailing punctuation." |
+| `meta_description` | "Write an SEO meta description for the product {{name}} based on its short description: {{short_description}}. Between 140 and 160 characters. One sentence. Include a clear value proposition. No quotes." |
 
-Add rows for `meta_title`, `meta_keyword`, `meta_description`, or any custom attribute to extend coverage.
+Add rows for any custom attribute to extend coverage.
 
 ### 3. Advanced Settings
 
