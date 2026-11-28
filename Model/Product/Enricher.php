@@ -12,11 +12,20 @@ use MageOS\CatalogDataAI\Model\Config;
 
 class Enricher
 {
+    /**
+     * @param AiClientInterface $aiClient
+     * @param Config $config
+     * @param HashGenerator $hashGenerator
+     * @param EnrichmentRecorder $enrichmentRecorder
+     * @param PromptResolver $promptResolver
+     * @param ProductContextBuilderInterface $contextBuilder
+     */
     public function __construct(
         private readonly AiClientInterface $aiClient,
         private readonly Config $config,
         private readonly HashGenerator $hashGenerator,
         private readonly EnrichmentRecorder $enrichmentRecorder,
+        private readonly PromptResolver $promptResolver,
         private readonly ProductContextBuilderInterface $contextBuilder
     ) {
     }
@@ -62,7 +71,7 @@ class Enricher
                 continue;
             }
 
-            $prompt = $this->config->getProductPrompt($code, $storeId);
+            $prompt = $this->promptResolver->resolve($code, $product);
             if (!$prompt) {
                 continue;
             }

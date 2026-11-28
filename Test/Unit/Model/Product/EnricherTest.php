@@ -11,6 +11,7 @@ use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Model\Product\Enricher;
 use MageOS\CatalogDataAI\Model\Product\EnrichmentRecorder;
 use MageOS\CatalogDataAI\Model\Product\HashGenerator;
+use MageOS\CatalogDataAI\Model\Product\PromptResolver;
 use MageOS\CatalogDataAI\Test\Unit\Trait\ProductMockTrait;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -23,6 +24,7 @@ class EnricherTest extends TestCase
     private Config&MockObject $config;
     private HashGenerator&MockObject $hashGenerator;
     private EnrichmentRecorder&MockObject $enrichmentRecorder;
+    private PromptResolver&MockObject $promptResolver;
     private ProductContextBuilderInterface&MockObject $contextBuilder;
     private Enricher $enricher;
 
@@ -32,6 +34,7 @@ class EnricherTest extends TestCase
         $this->config = $this->createMock(Config::class);
         $this->hashGenerator = $this->createMock(HashGenerator::class);
         $this->enrichmentRecorder = $this->createMock(EnrichmentRecorder::class);
+        $this->promptResolver = $this->createMock(PromptResolver::class);
         $this->contextBuilder = $this->createMock(ProductContextBuilderInterface::class);
 
         $this->enricher = new Enricher(
@@ -39,6 +42,7 @@ class EnricherTest extends TestCase
             $this->config,
             $this->hashGenerator,
             $this->enrichmentRecorder,
+            $this->promptResolver,
             $this->contextBuilder
         );
     }
@@ -102,10 +106,12 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->with(1)->willReturn(['description', 'meta_title']);
-        $this->config->method('getProductPrompt')->willReturnMap([
-            ['description', 1, 'Describe {{name}}'],
-            ['meta_title', 1, 'Title for {{name}}'],
-        ]);
+        $this->promptResolver->method('resolve')->willReturnCallback(
+            fn (string $code) => [
+                'description' => 'Describe {{name}}',
+                'meta_title' => 'Title for {{name}}',
+            ][$code] ?? null
+        );
         $this->config->method('isCacheEnabled')->willReturn(false);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
@@ -139,7 +145,7 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
@@ -166,10 +172,12 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description', 'meta_title']);
-        $this->config->method('getProductPrompt')->willReturnMap([
-            ['description', 1, 'Describe {{name}}'],
-            ['meta_title', 1, 'Title for {{name}}'],
-        ]);
+        $this->promptResolver->method('resolve')->willReturnCallback(
+            fn (string $code) => [
+                'description' => 'Describe {{name}}',
+                'meta_title' => 'Title for {{name}}',
+            ][$code] ?? null
+        );
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
@@ -214,7 +222,7 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
 
@@ -242,7 +250,7 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
 
@@ -268,10 +276,12 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description', 'meta_title']);
-        $this->config->method('getProductPrompt')->willReturnMap([
-            ['description', 1, 'Describe {{name}}'],
-            ['meta_title', 1, 'Title for {{name}}'],
-        ]);
+        $this->promptResolver->method('resolve')->willReturnCallback(
+            fn (string $code) => [
+                'description' => 'Describe {{name}}',
+                'meta_title' => 'Title for {{name}}',
+            ][$code] ?? null
+        );
         $this->config->method('isCacheEnabled')->willReturn(false);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
@@ -302,7 +312,7 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(true);
@@ -328,7 +338,7 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 0, trackSetData: true);
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(true);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
@@ -367,7 +377,7 @@ class EnricherTest extends TestCase
         );
 
         $this->config->method('getConfiguredAttributes')->willReturn(['description']);
-        $this->config->method('getProductPrompt')->willReturn('Describe {{name}}');
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
         $this->config->method('isCacheEnabled')->willReturn(false);
         $this->config->method('getSystemPrompt')->willReturn('system');
         $this->config->method('isApprovalRequired')->willReturn(false);
