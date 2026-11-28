@@ -33,6 +33,6 @@ class PromptResolver
             }
         }
 
-        return $this->config->getProductPrompt($attributeCode);
+        return $this->config->getProductPrompt($attributeCode, $storeId);
     }
 }
