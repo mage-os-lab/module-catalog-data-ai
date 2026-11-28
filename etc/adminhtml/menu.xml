@@ -15,5 +15,12 @@
              parent="Magento_Catalog::catalog"
              action="catalogai/promptrule"
              resource="MageOS_CatalogDataAI::prompt_rules"/>
+        <add id="MageOS_CatalogDataAI::extraction_rules"
+             title="AI Extraction Rules"
+             module="MageOS_CatalogDataAI"
+             sortOrder="92"
+             parent="Magento_Catalog::catalog"
+             action="catalogai/extractionrule"
+             resource="MageOS_CatalogDataAI::extraction_rules"/>
     </menu>
 </config>
