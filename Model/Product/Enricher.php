@@ -63,7 +63,7 @@ class Enricher
     private function collectPending(Product $product): array
     {
         $storeId = (int) $product->getStoreId();
-        $systemPrompt = (string) $this->config->getSystemPrompt();
+        $systemPrompt = (string) $this->config->getSystemPrompt($storeId);
         $pending = [];
 
         foreach ($this->getAttributes($storeId) as $code) {
@@ -122,7 +122,7 @@ class Enricher
      */
     private function generate(Product $product, array $pending): array
     {
-        $systemPrompt = (string) $this->config->getSystemPrompt();
+        $systemPrompt = (string) $this->config->getSystemPrompt((int) $product->getStoreId());
         $prompts = array_map(fn (array $item) => $item['prompt'], $pending);
 
         $results = $this->aiClient->generateBatch(

@@ -138,6 +138,28 @@ class EnricherTest extends TestCase
         $this->assertContains(['key' => 'meta_title', 'value' => 'AI title'], $calls);
     }
 
+    public function testExecuteReadsSystemPromptFromProductStore(): void
+    {
+        $product = $this->createProductMock(['name' => 'Widget'], storeId: 3, id: 42, trackSetData: true);
+
+        $this->config->method('getConfiguredAttributes')->with(3)->willReturn(['description']);
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
+        $this->config->method('isCacheEnabled')->willReturn(false);
+        $this->config->method('isApprovalRequired')->willReturn(false);
+        $this->config->expects($this->atLeastOnce())
+            ->method('getSystemPrompt')
+            ->with(3)
+            ->willReturn('Respond in German. system');
+        $this->contextBuilder->method('build')->willReturn('Name: Widget');
+
+        $this->aiClient->expects($this->once())
+            ->method('generateBatch')
+            ->with('Respond in German. system', 'Name: Widget', ['description' => 'Describe Widget'])
+            ->willReturn(['description' => 'KI-Text']);
+
+        $this->enricher->execute($product);
+    }
+
     // --- execute: full batch (cache enabled, all miss) ---
 
     public function testExecuteBatchCacheEnabledAllMiss(): void
