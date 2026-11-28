@@ -60,7 +60,7 @@ class Enricher
         if ($this->config->isCacheEnabled()) {
             $hash = $this->hashGenerator->generate(
                 $parsedPrompt,
-                (string) $this->config->getSystemPrompt(),
+                (string) $this->config->getSystemPrompt($storeId),
                 $attributeCode,
                 $storeId
             );
@@ -75,7 +75,7 @@ class Enricher
                 return;
             }
 
-            $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt(), $parsedPrompt);
+            $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt($storeId), $parsedPrompt);
             if ($generatedValue === null) {
                 return;
             }
@@ -109,7 +109,7 @@ class Enricher
             return;
         }
 
-        $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt(), $parsedPrompt);
+        $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt($storeId), $parsedPrompt);
         if ($generatedValue !== null) {
             $product->setData($attributeCode, $generatedValue);
         }

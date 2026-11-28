@@ -124,16 +124,21 @@ class Config
         return $this->isEnabled() && $this->getApiKey() && $product->isObjectNew();
     }
 
-    public function getSystemPrompt(): string
+    /**
+     * @param int|null $storeId Store to read the prompt and locale from; null uses the current store.
+     */
+    public function getSystemPrompt(?int $storeId = null): string
     {
         $basePrompt = (string)$this->scopeConfig->getValue(
             self::XML_PATH_OPENAI_API_ADVANCED_SYSTEM_PROMPT,
-            \Magento\Store\Model\ScopeInterface::SCOPE_STORE
+            \Magento\Store\Model\ScopeInterface::SCOPE_STORE,
+            $storeId
         );
 
         $locale = $this->scopeConfig->getValue(
             'general/locale/code',
-            \Magento\Store\Model\ScopeInterface::SCOPE_STORE
+            \Magento\Store\Model\ScopeInterface::SCOPE_STORE,
+            $storeId
         );
 
         if ($locale) {

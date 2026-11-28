@@ -343,6 +343,25 @@ class EnricherTest extends TestCase
         $this->assertEmpty($descriptionCalls);
     }
 
+    public function testSystemPromptIsReadFromTheProductStore(): void
+    {
+        $product = $this->createProductMock(['name' => 'Widget'], storeId: 3, id: 42, trackSetData: true);
+
+        $this->promptResolver->method('resolve')->willReturn('Describe {{name}}');
+        $this->config->method('isCacheEnabled')->willReturn(false);
+        $this->config->expects($this->once())
+            ->method('getSystemPrompt')
+            ->with(3)
+            ->willReturn('Respond in German. system');
+
+        $this->aiClient->expects($this->once())
+            ->method('generate')
+            ->with('Respond in German. system', 'Describe Widget')
+            ->willReturn('KI-Text');
+
+        $this->enricher->enrichAttribute($product, 'description');
+    }
+
     // --- execute tests ---
 
     public function testExecuteIteratesAllConfiguredAttributes(): void
