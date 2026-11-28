@@ -18,7 +18,8 @@ class Enricher
         private readonly HashGenerator $hashGenerator,
         private readonly EnrichmentRecorder $enrichmentRecorder,
         private readonly ProductContextBuilderInterface $contextBuilder
-    ) {}
+    ) {
+    }
 
     public function getAttributes(?int $storeId = null): array
     {
@@ -113,7 +114,7 @@ class Enricher
     private function generate(Product $product, array $pending): array
     {
         $systemPrompt = (string) $this->config->getSystemPrompt();
-        $prompts = array_map(fn(array $item) => $item['prompt'], $pending);
+        $prompts = array_map(fn (array $item) => $item['prompt'], $pending);
 
         $results = $this->aiClient->generateBatch(
             $systemPrompt,
@@ -155,7 +156,12 @@ class Enricher
             $hash = $pending[$code]['hash'];
             if ($hash !== null) {
                 $this->recordEnrichment(
-                    $product, $code, $hash, $pending[$code]['prompt'], $value, $storeId
+                    $product,
+                    $code,
+                    $hash,
+                    $pending[$code]['prompt'],
+                    $value,
+                    $storeId
                 );
             }
 
@@ -177,7 +183,12 @@ class Enricher
 
         if ($productId > 0) {
             $this->enrichmentRecorder->record(
-                $productId, $storeId, $code, $hash, $parsedPrompt, $value
+                $productId,
+                $storeId,
+                $code,
+                $hash,
+                $parsedPrompt,
+                $value
             );
             return;
         }

@@ -214,7 +214,7 @@ class ProductContextBuilderTest extends TestCase
 
         $product->method('getAttributes')->willReturn($attributes);
         $product->method('getDataUsingMethod')
-            ->willReturnCallback(fn(string $key) => $data[$key] ?? null);
+            ->willReturnCallback(fn (string $key) => $data[$key] ?? null);
 
         return $product;
     }

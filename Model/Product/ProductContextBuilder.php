@@ -12,7 +12,8 @@ class ProductContextBuilder implements ProductContextBuilderInterface
 {
     public function __construct(
         private readonly Config $config
-    ) {}
+    ) {
+    }
 
     public function build(Product $product): string
     {
