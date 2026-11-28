@@ -223,6 +223,20 @@ class ConfigTest extends TestCase
         $this->assertSame('Be a content generator.', $this->config->getSystemPrompt());
     }
 
+    public function test_get_system_prompt_reads_prompt_and_locale_from_given_store(): void
+    {
+        $this->scopeConfig->method('getValue')
+            ->willReturnMap([
+                [Config::XML_PATH_OPENAI_API_ADVANCED_SYSTEM_PROMPT, ScopeInterface::SCOPE_STORE, null, 'Be a content generator.'],
+                ['general/locale/code', ScopeInterface::SCOPE_STORE, null, 'en_US'],
+                [Config::XML_PATH_OPENAI_API_ADVANCED_SYSTEM_PROMPT, ScopeInterface::SCOPE_STORE, 2, 'Sei ein Content-Generator.'],
+                ['general/locale/code', ScopeInterface::SCOPE_STORE, 2, 'de_DE'],
+            ]);
+
+        $this->assertSame('Respond in German. Sei ein Content-Generator.', $this->config->getSystemPrompt(2));
+        $this->assertSame('Be a content generator.', $this->config->getSystemPrompt());
+    }
+
     public function testGetApiMaxTokens(): void
     {
         $this->scopeConfig->expects($this->once())
