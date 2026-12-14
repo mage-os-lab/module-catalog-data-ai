@@ -110,6 +110,14 @@ when ready. Custom attributes get suggestions for either a single line or a long
 
 Add rows for any custom attribute to extend coverage.
 
+The OpenAI client sends the fields that still need content in one structured request per product.
+Each field keeps its own instructions. Place a source field above any prompts that reference it.
+For example, the default metadata prompts can use the short description generated in the same response.
+
+If the model rejects structured output, the module requests each field separately. A partial response
+keeps valid values and retries only missing, blank or invalid fields. Rate limits and server errors
+use the bounded retry described below.
+
 ### 3. Advanced Settings
 
 Fine-tune AI behavior:
@@ -117,6 +125,11 @@ Fine-tune AI behavior:
 - **Temperature**: Creativity level (0.0-1.0)
 - **Frequency Penalty**: Reduce repetitive content (-2.0 to 2.0)
 - **Presence Penalty**: Encourage variety (-2.0 to 2.0)
+
+**Product Context Max Value Length** limits each value in the product information sent alongside the
+prompts. The default is 500 characters. Set it to 0 to disable truncation. This context includes
+searchable or storefront-visible attributes, even when the prompt does not reference them. Option
+attributes use their store labels. Explicit `{{attribute_code}}` placeholders still use raw product data.
 
 ### 4. Asynchronous Processing Setup
 
@@ -129,7 +142,7 @@ For better performance with high-volume stores:
 
 Under **Settings**, two options control the review workflow:
 
-- **Enrichment Cache**: Products with identical prompts, system prompts, attributes and store views can reuse the raw AI response. Each product has its own record in `mageos_catalogai_product_enrichment`. Approvals, edits and denials apply only to that product.
+- **Enrichment Cache**: The module checks each field separately. Reuse requires matching product context, prompt, referenced fields, system prompt, attribute and store view. Each product has its own record in `mageos_catalogai_product_enrichment`. Approvals, edits and denials apply only to that product.
 - **Approval Workflow**: Depends on the cache being enabled. Choose between `auto-approve` (apply immediately) and `require-approval` (hold generated values until an admin reviews them in **Catalog → AI Enrichment Review**).
 
 In `require-approval` mode, new enrichments are recorded with `pending` status and are not written to products until an admin approves them from the review grid.

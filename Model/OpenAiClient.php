@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Model;
 
-use MageOS\CatalogDataAI\Api\AiClientInterface;
+use MageOS\CatalogDataAI\Api\BatchAiClientInterface;
 use OpenAI\Client;
 use OpenAI\Contracts\Resources\ChatContract;
 use OpenAI\Exceptions\ErrorException;
@@ -19,7 +19,7 @@ use OpenAI\Responses\Chat\CreateResponse;
 use OpenAI\Responses\Meta\MetaInformation;
 use Psr\Http\Message\ResponseInterface;
 
-class OpenAiClient implements AiClientInterface
+class OpenAiClient implements BatchAiClientInterface
 {
     private const MAX_WAIT_SECONDS = 2.0;
     private const RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504];
@@ -101,6 +101,114 @@ class OpenAiClient implements AiClientInterface
 
         $result = $response->choices[0] ?? null;
         return $result?->message?->content;
+    }
+
+    /**
+     * Require a string response for every requested field.
+     *
+     * @param array $attributePrompts
+     * @return array<string, mixed>
+     */
+    public function buildBatchSchema(array $attributePrompts): array
+    {
+        $properties = [];
+        foreach ($attributePrompts as $code => $prompt) {
+            $properties[$code] = ['type' => 'string', 'description' => $prompt];
+        }
+
+        return [
+            'type' => 'object',
+            'properties' => $properties,
+            'required' => array_keys($attributePrompts),
+            'additionalProperties' => false,
+        ];
+    }
+
+    /**
+     * Combine shared product context with the individual instructions.
+     *
+     * @param string $productContext
+     * @param array $attributePrompts
+     * @return string
+     */
+    public function buildBatchPrompt(string $productContext, array $attributePrompts): string
+    {
+        $prompt = "Product information:\n" . $productContext . "\n\n"
+            . "Generate content for each of the following product attributes:\n";
+
+        foreach ($attributePrompts as $code => $instruction) {
+            $prompt .= "\n{$code}: {$instruction}";
+        }
+
+        return $prompt;
+    }
+
+    /**
+     * Keep valid results even when some fields need individual fallback.
+     *
+     * @param string|null $json
+     * @param array $requestedKeys
+     * @return array<string, string>
+     */
+    public function parseBatchResponse(?string $json, array $requestedKeys): array
+    {
+        $decoded = json_decode($json ?? '', true);
+
+        if (!is_array($decoded)) {
+            return [];
+        }
+
+        return array_filter(
+            array_intersect_key($decoded, $requestedKeys),
+            static fn ($value): bool => is_string($value) && trim($value) !== ''
+        );
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function generateBatch(
+        string $systemPrompt,
+        string $productContext,
+        array $attributePrompts
+    ): array {
+        if (!$attributePrompts) {
+            return [];
+        }
+
+        $parameters = [
+            'model' => $this->config->getApiModel(),
+            'temperature' => $this->config->getTemperature(),
+            'frequency_penalty' => $this->config->getFrequencyPenalty(),
+            'presence_penalty' => $this->config->getPresencePenalty(),
+            'max_completion_tokens' => $this->config->getApiMaxTokens() * count($attributePrompts),
+            'response_format' => [
+                'type' => 'json_schema',
+                'json_schema' => [
+                    'name' => 'product_enrichment',
+                    'strict' => true,
+                    'schema' => $this->buildBatchSchema($attributePrompts),
+                ],
+            ],
+            'messages' => [
+                ['role' => 'developer', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $this->buildBatchPrompt($productContext, $attributePrompts)],
+            ],
+        ];
+
+        try {
+            $response = $this->createCompletion($parameters);
+        } catch (ErrorException $error) {
+            // Only a rejected structured format can be fixed by switching to plain text.
+            if ($error->getStatusCode() === 400
+                && preg_match('/response[_ ]format|json[_ ]schema|structured outputs?/i', $error->getMessage())
+            ) {
+                return [];
+            }
+            throw $error;
+        }
+
+        return $this->parseBatchResponse($response->choices[0]->message->content ?? null, $attributePrompts);
     }
 
     private function getClient(): Client

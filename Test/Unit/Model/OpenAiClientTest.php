@@ -80,6 +80,150 @@ class OpenAiClientTest extends TestCase
         $this->assertSame(0, $result);
     }
 
+    public function testBuildBatchSchemaCreatesRequiredStringProperties(): void
+    {
+        $prompts = [
+            'description' => 'Write a description',
+            'meta_title' => 'Write a meta title',
+        ];
+
+        $schema = $this->client->buildBatchSchema($prompts);
+
+        $this->assertSame('object', $schema['type']);
+        $this->assertFalse($schema['additionalProperties']);
+        $this->assertSame(['description', 'meta_title'], $schema['required']);
+        $this->assertSame('string', $schema['properties']['description']['type']);
+        $this->assertSame('Write a description', $schema['properties']['description']['description']);
+        $this->assertSame('string', $schema['properties']['meta_title']['type']);
+    }
+
+    public function testBuildBatchPromptCombinesContextAndInstructions(): void
+    {
+        $context = "Name: Widget\nSKU: ABC";
+        $prompts = [
+            'description' => 'Describe this product',
+            'meta_title' => 'Write a title',
+        ];
+
+        $result = $this->client->buildBatchPrompt($context, $prompts);
+
+        $this->assertStringContainsString('Product information:', $result);
+        $this->assertStringContainsString("Name: Widget\nSKU: ABC", $result);
+        $this->assertStringContainsString('description: Describe this product', $result);
+        $this->assertStringContainsString('meta_title: Write a title', $result);
+    }
+
+    public function testParseBatchResponseValidJson(): void
+    {
+        $json = '{"description": "A great widget", "meta_title": "Widget Title"}';
+        $requested = ['description' => 'prompt1', 'meta_title' => 'prompt2'];
+
+        $result = $this->client->parseBatchResponse($json, $requested);
+
+        $this->assertSame([
+            'description' => 'A great widget',
+            'meta_title' => 'Widget Title',
+        ], $result);
+    }
+
+    public function testParseBatchResponseFiltersUnrequestedKeys(): void
+    {
+        $json = '{"description": "text", "meta_title": "title", "extra": "ignored"}';
+        $requested = ['description' => 'prompt1', 'meta_title' => 'prompt2'];
+
+        $result = $this->client->parseBatchResponse($json, $requested);
+
+        $this->assertArrayNotHasKey('extra', $result);
+        $this->assertCount(2, $result);
+    }
+
+    public function testParseBatchResponseInvalidJsonReturnsEmpty(): void
+    {
+        $result = $this->client->parseBatchResponse('not json', ['description' => 'p']);
+
+        $this->assertSame([], $result);
+    }
+
+    public function testParseBatchResponseNullReturnsEmpty(): void
+    {
+        $result = $this->client->parseBatchResponse(null, ['description' => 'p']);
+
+        $this->assertSame([], $result);
+    }
+
+    public function testBatchReturnsOnlyRequestedNonBlankStringsIncludingZero(): void
+    {
+        $sdk = new ClientFake([
+            CreateResponse::fake(['choices' => [['message' => [
+                'content' => '{"title":"0","empty":"  ","array":[],"number":3,"other":"ignore","missing":null}',
+            ]]]], MetaInformation::from([])),
+        ]);
+        $client = $this->mockClient($sdk);
+        $fields = array_fill_keys(['title', 'empty', 'array', 'number', 'missing'], 'Write');
+        self::assertSame(['title' => '0'], $client->generateBatch('System', 'Mug', $fields));
+        $sdk->assertSent(Chat::class, static function (string $method, array $parameters) use ($fields): bool {
+            $format = $parameters['response_format'];
+            return $method === 'create'
+                && $format['type'] === 'json_schema'
+                && $format['json_schema']['strict'] === true
+                && $format['json_schema']['schema']['required'] === array_keys($fields);
+        });
+    }
+
+    public function testUnsupportedStructuredOutputAllowsIndividualFallback(): void
+    {
+        $sdk = new ClientFake([
+            new ErrorException(['message' => "response_format 'json_schema' is not supported"], new Response(400)),
+        ]);
+        $client = $this->mockClient($sdk);
+        $client->expects(self::never())->method('wait');
+        self::assertSame([], $client->generateBatch('System', 'Mug', ['name' => 'Name']));
+        $sdk->assertSent(Chat::class, 1);
+    }
+
+    public function testBatchRetriesOnlyTheThrottledCall(): void
+    {
+        $sdk = new ClientFake([
+            new RateLimitException(new Response(429, ['retry-after-ms' => '125'])),
+            CreateResponse::fake([
+                'choices' => [['message' => ['content' => '{"name":"Mug"}']]],
+            ], MetaInformation::from([])),
+        ]);
+        $client = $this->mockClient($sdk);
+        $client->expects(self::once())->method('wait')->with(0.125);
+        self::assertSame(['name' => 'Mug'], $client->generateBatch('System', 'Mug', ['name' => 'Name']));
+        $sdk->assertSent(Chat::class, 2);
+    }
+
+    public function testBatchStopsAfterASecondTransientFailure(): void
+    {
+        $error = new ServerException(new Response(503));
+        $sdk = new ClientFake([new ServerException(new Response(503)), $error]);
+        $client = $this->mockClient($sdk);
+        $client->expects(self::once())->method('wait')->with(1.0);
+        $this->expectExceptionObject($error);
+        $client->generateBatch('System', 'Mug', ['name' => 'Name']);
+    }
+
+    public function testInvalidModelAndLongRateLimitsDoNotTriggerBatchFallback(): void
+    {
+        foreach ([
+            new ErrorException(['message' => 'Invalid model'], new Response(400)),
+            new RateLimitException(new Response(429, ['Retry-After' => '10'])),
+        ] as $error) {
+            $sdk = new ClientFake([$error]);
+            $client = $this->mockClient($sdk);
+            $client->expects(self::never())->method('wait');
+            try {
+                $client->generateBatch('System', 'Mug', ['name' => 'Name']);
+                self::fail('Expected the provider error');
+            } catch (ErrorException | RateLimitException $caught) {
+                self::assertSame($error, $caught);
+            }
+            $sdk->assertSent(Chat::class, 1);
+        }
+    }
+
     public function testResetDurationsRequireACompleteMatch(): void
     {
         self::assertSame(0.25, $this->client->strToSeconds('250ms'));

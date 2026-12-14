@@ -11,6 +11,7 @@ namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 use GuzzleHttp\Psr7\Response;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
+use MageOS\CatalogDataAI\Api\ProductContextBuilderInterface;
 use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Model\Product\Enricher;
 use MageOS\CatalogDataAI\Model\Product\EnrichmentRecorder;
@@ -45,7 +46,8 @@ class EnricherTest extends TestCase
             $this->config,
             $this->hashGenerator,
             $this->enrichmentRecorder,
-            $this->promptResolver
+            $this->promptResolver,
+            $this->createStub(ProductContextBuilderInterface::class)
         );
     }
 

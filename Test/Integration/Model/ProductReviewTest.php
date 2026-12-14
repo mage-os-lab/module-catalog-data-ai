@@ -13,6 +13,7 @@ use Magento\TestFramework\Fixture\DataFixtureStorageManager;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
+use MageOS\CatalogDataAI\Api\BatchAiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Api\EnrichmentRepositoryInterface;
 use MageOS\CatalogDataAI\Model\Product\Enricher;
@@ -25,6 +26,55 @@ use PHPUnit\Framework\TestCase;
 #[DataFixture(ProductFixture::class, as: 'red')]
 class ProductReviewTest extends TestCase
 {
+    #[Config('catalog_ai/settings/enrichment_cache', '1')]
+    #[Config('catalog_ai/settings/approval_workflow', '1')]
+    public function testDefaultMetadataReferencesTheBatchAndPendingReviewsAreReused(): void
+    {
+        $client = $this->createMock(BatchAiClientInterface::class);
+        $client->expects(self::never())->method('generate');
+        $client->expects(self::once())->method('generateBatch')
+            ->willReturnCallback(static function (string $system, string $context, array $prompts): array {
+                self::assertArrayHasKey('short_description', $prompts);
+                self::assertStringContainsString('short_description', $prompts['meta_keyword']);
+                self::assertStringContainsString('short_description', $prompts['meta_description']);
+                return array_fill_keys(array_keys($prompts), 'Sample mug');
+            });
+        $enricher = Bootstrap::getObjectManager()->create(Enricher::class, ['aiClient' => $client]);
+        $mug = $this->getMug('blue');
+        foreach (['short_description', 'meta_keyword', 'meta_description'] as $code) {
+            $mug->setData($code, null);
+        }
+        $enricher->execute($mug);
+        $enricher->execute($mug);
+        self::assertNull($mug->getData('short_description'));
+        self::assertNull($mug->getData('meta_description'));
+    }
+
+    #[Config('catalog_ai/settings/enrichment_cache', '1')]
+    #[Config('catalog_ai/settings/approval_workflow', '0')]
+    public function testSameNameWithDifferentProductContextCannotReuseAnotherSkusBatch(): void
+    {
+        $client = $this->createMock(BatchAiClientInterface::class);
+        $client->expects(self::never())->method('generate');
+        $client->expects(self::exactly(2))->method('generateBatch')
+            ->willReturnCallback(static function (string $system, string $context, array $prompts): array {
+                self::assertArrayHasKey('meta_title', $prompts);
+                self::assertStringContainsString('Sample Mug', $prompts['meta_title']);
+                $color = str_contains($context, 'Blue glaze') ? 'Blue' : 'Red';
+                self::assertStringContainsString($color . ' glaze', $context);
+                return array_fill_keys(array_keys($prompts), $color . ' mug');
+            });
+        $enricher = Bootstrap::getObjectManager()->create(Enricher::class, ['aiClient' => $client]);
+        $blue = $this->getMug('blue');
+        $red = $this->getMug('red');
+        foreach (['Blue' => $blue, 'Red' => $red] as $color => $mug) {
+            $mug->setData('description', $color . ' glaze');
+            $enricher->execute($mug);
+            self::assertSame($color . ' mug', $mug->getData('meta_title'));
+        }
+        self::assertNotSame($this->getReview($blue)->getPromptHash(), $this->getReview($red)->getPromptHash());
+    }
+
     #[Config('catalog_ai/settings/enrichment_cache', '1')]
     #[Config('catalog_ai/settings/approval_workflow', '1')]
     public function testIdenticalPromptsShareOnlyTheGeneratedValue(): void

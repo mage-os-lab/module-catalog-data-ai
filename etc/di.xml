@@ -1,9 +1,12 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
     <preference for="MageOS\CatalogDataAI\Api\AiClientInterface" type="MageOS\CatalogDataAI\Model\OpenAiClient" />
+    <preference for="MageOS\CatalogDataAI\Api\BatchAiClientInterface" type="MageOS\CatalogDataAI\Model\OpenAiClient" />
     <preference for="MageOS\CatalogDataAI\Api\Data\EnrichmentInterface" type="MageOS\CatalogDataAI\Model\Enrichment" />
     <preference for="MageOS\CatalogDataAI\Api\Data\EnrichmentSearchResultsInterface" type="MageOS\CatalogDataAI\Model\EnrichmentSearchResults" />
     <preference for="MageOS\CatalogDataAI\Api\EnrichmentRepositoryInterface" type="MageOS\CatalogDataAI\Model\EnrichmentRepository" />
+    <preference for="MageOS\CatalogDataAI\Api\ProductContextBuilderInterface"
+                type="MageOS\CatalogDataAI\Model\Product\ProductContextBuilder" />
 
     <type name="Magento\Config\Model\Config\TypePool">
         <arguments>

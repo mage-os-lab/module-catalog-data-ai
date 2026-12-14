@@ -29,6 +29,17 @@ class HashGeneratorTest extends TestCase
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $result);
     }
 
+    public function testBatchKeysIncludeTheExactContextAndAreDistinctFromSingleAttributeKeys(): void
+    {
+        $key = $this->hashGenerator->generate('Title', 'System', 'meta_title', 1, 'SKU: blue');
+        self::assertSame($key, $this->hashGenerator->generate('Title', 'System', 'meta_title', 1, 'SKU: blue'));
+        self::assertNotSame($key, $this->hashGenerator->generate('Title', 'System', 'meta_title', 1, 'SKU: red'));
+        self::assertNotSame(
+            $this->hashGenerator->generate('Title', 'System', 'meta_title', 1),
+            $this->hashGenerator->generate('Title', 'System', 'meta_title', 1, '')
+        );
+    }
+
     public function testGenerateIsDeterministic(): void
     {
         $result1 = $this->hashGenerator->generate('prompt', 'system', 'attr', 0);
