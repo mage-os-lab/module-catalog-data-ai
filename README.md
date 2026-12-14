@@ -149,6 +149,17 @@ For existing products without AI-generated content:
    - **AI Enrich (Safe)**: Only fill empty fields
    - **AI Extract Attributes**: Run matching extraction rules and hold the results for review. The existing `mageosEnrichProductProcessor` worker handles both operations.
 
+### Product Conditions and Prompt Preview
+
+Open **Catalog → AI Prompt Rules** or **Catalog → AI Extraction Rules** and expand **Product Conditions**.
+Use **+** to add a category, an attribute or a group of conditions. Leave the section empty to match all
+products in the selected store views. To make a product attribute available here, enable **Use for Promo
+Rule Conditions** in its storefront properties.
+
+In a prompt rule, enter a product SKU under **Preview for SKU** and click **Preview Prompt**. The preview
+substitutes product data into the current template, including unsaved edits. It does not save the rule,
+update the product or call the AI provider.
+
 ### Reviewing Generated Content
 
 When the enrichment cache is enabled, go to **Catalog → AI Enrichment Review** to see every generation. The grid supports:

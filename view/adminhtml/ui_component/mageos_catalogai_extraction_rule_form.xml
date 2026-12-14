@@ -129,6 +129,16 @@
             </settings>
         </field>
     </fieldset>
+    <fieldset name="conditions_fieldset">
+        <settings>
+            <label translate="true">Product Conditions</label>
+            <collapsible>true</collapsible>
+            <opened>true</opened>
+        </settings>
+        <htmlContent name="conditions_content">
+            <block class="MageOS\CatalogDataAI\Block\Adminhtml\ExtractionRule\Conditions" name="catalogai_extraction_conditions"/>
+        </htmlContent>
+    </fieldset>
     <fieldset name="extraction_fieldset">
         <settings>
             <label translate="true">Extraction</label>

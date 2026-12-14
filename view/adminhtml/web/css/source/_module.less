@@ -1,5 +1,5 @@
 //
-//  CatalogDataAI — Enrichment status notes on product edit form
+//  CatalogDataAI admin forms
 //
 
 .catalogai-enrichment-note {
@@ -24,5 +24,28 @@
 
     &--denied {
         color: @color-gray60;
+    }
+}
+
+.catalogai-preview-controls {
+    display: flex;
+    gap: 1rem;
+
+    .admin__control-text {
+        min-width: 0;
+    }
+
+    button {
+        flex-shrink: 0;
+    }
+}
+
+.catalogai-preview-result {
+    margin-top: 1.5rem;
+
+    > div {
+        margin-top: .5rem;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
     }
 }
