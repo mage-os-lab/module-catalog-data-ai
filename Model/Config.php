@@ -174,6 +174,11 @@ class Config
         );
     }
 
+    /**
+     * Maximum characters per product context value. Zero disables truncation.
+     *
+     * @return int
+     */
     public function getContextValueMaxLength(): int
     {
         return (int) $this->scopeConfig->getValue(self::XML_PATH_CONTEXT_VALUE_MAX_LENGTH);

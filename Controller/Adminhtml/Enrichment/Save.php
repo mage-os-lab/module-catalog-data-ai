@@ -10,6 +10,7 @@ namespace MageOS\CatalogDataAI\Controller\Adminhtml\Enrichment;
 
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
@@ -38,7 +39,9 @@ class Save extends Action
      */
     public function execute(): ResultInterface
     {
-        $data = $this->getRequest()->getPostValue();
+        /** @var Http $request */
+        $request = $this->getRequest();
+        $data = $request->getPostValue();
         $id = (int) ($data['entity_id'] ?? 0);
 
         if (!$id) {
@@ -48,6 +51,7 @@ class Save extends Action
 
         try {
             $enrichment = $this->enrichmentRepository->getById($id);
+            $previousValue = $enrichment->getAppliedValue() ?? $enrichment->getGeneratedValue();
 
             if (isset($data['applied_value'])) {
                 $enrichment->setAppliedValue($data['applied_value'] !== '' ? $data['applied_value'] : null);
@@ -68,12 +72,15 @@ class Save extends Action
                 return $this->resultRedirectFactory->create()->setPath('*/*/edit', ['id' => $id]);
             }
 
-            $shouldApply = (
-                $newStatus === EnrichmentInterface::STATUS_APPROVED
-                    || $newStatus === EnrichmentInterface::STATUS_APPLIED
-            ) && $enrichment->getStatus() !== EnrichmentInterface::STATUS_APPLIED;
+            // A notes-only save must not undo changes made directly on the product.
+            $value = $enrichment->getAppliedValue() ?? $enrichment->getGeneratedValue();
+            $approved = in_array($newStatus, [
+                EnrichmentInterface::STATUS_APPROVED,
+                EnrichmentInterface::STATUS_APPLIED,
+            ], true);
+            $alreadyApplied = $enrichment->getStatus() === EnrichmentInterface::STATUS_APPLIED;
 
-            if ($shouldApply) {
+            if ($approved && (!$alreadyApplied || $value !== $previousValue)) {
                 $this->enrichmentApplier->apply($enrichment);
                 $this->messageManager->addSuccessMessage(
                     __('Enrichment approved and applied to product.')

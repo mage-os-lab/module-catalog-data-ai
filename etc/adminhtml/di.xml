@@ -14,19 +14,26 @@
     <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
         <arguments>
             <argument name="collections" xsi:type="array">
+                <item name="catalogai_enrichment_listing_data_source" xsi:type="string">MageOS\CatalogDataAI\Model\ResourceModel\Grid\Enrichment\Collection</item>
                 <item name="mageos_catalogai_prompt_rule_listing_data_source" xsi:type="string">MageOS\CatalogDataAI\Model\ResourceModel\PromptRule\Grid\Collection</item>
                 <item name="mageos_catalogai_extraction_rule_listing_data_source" xsi:type="string">MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule\Grid\Collection</item>
             </argument>
         </arguments>
     </type>
-    <virtualType name="MageOS\CatalogDataAI\PromptRule\Form\Modifier\Pool" type="Magento\Ui\DataProvider\Modifier\Pool">
+    <virtualType name="MageOS\CatalogDataAI\Block\Adminhtml\PromptRule\Conditions"
+                 type="MageOS\CatalogDataAI\Block\Adminhtml\Rule\Conditions">
         <arguments>
-            <argument name="modifiers" xsi:type="array">
-                <item name="conditions" xsi:type="array">
-                    <item name="class" xsi:type="string">MageOS\CatalogDataAI\Ui\DataProvider\PromptRule\Form\Modifier\Conditions</item>
-                    <item name="sortOrder" xsi:type="number">10</item>
-                </item>
-            </argument>
+            <argument name="rule" xsi:type="object" shared="false">MageOS\CatalogDataAI\Model\PromptRule</argument>
+            <argument name="resource" xsi:type="object">MageOS\CatalogDataAI\Model\ResourceModel\PromptRule</argument>
+            <argument name="formName" xsi:type="string">mageos_catalogai_prompt_rule_form</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="MageOS\CatalogDataAI\Block\Adminhtml\ExtractionRule\Conditions"
+                 type="MageOS\CatalogDataAI\Block\Adminhtml\Rule\Conditions">
+        <arguments>
+            <argument name="rule" xsi:type="object" shared="false">MageOS\CatalogDataAI\Model\ExtractionRule</argument>
+            <argument name="resource" xsi:type="object">MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule</argument>
+            <argument name="formName" xsi:type="string">mageos_catalogai_extraction_rule_form</argument>
         </arguments>
     </virtualType>
 </config>

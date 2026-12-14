@@ -124,6 +124,16 @@
             </settings>
         </field>
     </fieldset>
+    <fieldset name="conditions_fieldset">
+        <settings>
+            <label translate="true">Product Conditions</label>
+            <collapsible>true</collapsible>
+            <opened>true</opened>
+        </settings>
+        <htmlContent name="conditions_content">
+            <block class="MageOS\CatalogDataAI\Block\Adminhtml\PromptRule\Conditions" name="catalogai_prompt_conditions"/>
+        </htmlContent>
+    </fieldset>
     <fieldset name="prompt_fieldset">
         <settings>
             <label translate="true">Prompt</label>
@@ -138,5 +148,12 @@
                 </validation>
             </settings>
         </field>
+        <container name="preview" component="MageOS_CatalogDataAI/js/form/prompt-preview">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="previewUrl" xsi:type="url" path="catalogai/promptrule/preview"/>
+                </item>
+            </argument>
+        </container>
     </fieldset>
 </form>

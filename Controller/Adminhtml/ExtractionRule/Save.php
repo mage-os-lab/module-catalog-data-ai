@@ -6,6 +6,7 @@ namespace MageOS\CatalogDataAI\Controller\Adminhtml\ExtractionRule;
 
 use Magento\Backend\App\Action;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Redirect;
 use MageOS\CatalogDataAI\Model\ExtractionRuleFactory;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule as ExtractionRuleResource;
@@ -24,7 +25,9 @@ class Save extends Action implements HttpPostActionInterface
 
     public function execute(): Redirect
     {
-        $data = $this->getRequest()->getPostValue();
+        /** @var Http $request */
+        $request = $this->getRequest();
+        $data = $request->getPostValue();
         $redirect = $this->resultRedirectFactory->create();
 
         if (!$data) {
@@ -32,6 +35,8 @@ class Save extends Action implements HttpPostActionInterface
         }
 
         $ruleId = (int)($data['rule_id'] ?? 0);
+        // A blank ID prevents inserts. A stale serialized tree would overwrite the submitted conditions.
+        unset($data['rule_id'], $data['conditions_serialized']);
         $rule = $this->ruleFactory->create();
 
         if ($ruleId) {
@@ -60,7 +65,7 @@ class Save extends Action implements HttpPostActionInterface
             $this->ruleResource->save($rule);
             $this->messageManager->addSuccessMessage(__('The extraction rule has been saved.'));
 
-            if ($this->getRequest()->getParam('back')) {
+            if ($request->getParam('back')) {
                 return $redirect->setPath('*/*/edit', ['rule_id' => $rule->getId()]);
             }
             return $redirect->setPath('*/*/');

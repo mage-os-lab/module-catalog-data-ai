@@ -6,12 +6,15 @@ namespace MageOS\CatalogDataAI\Model\Product;
 
 use Magento\Catalog\Model\Product;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
+use MageOS\CatalogDataAI\Api\BatchAiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Api\ProductContextBuilderInterface;
 use MageOS\CatalogDataAI\Model\Config;
 
 class Enricher
 {
+    private const PLACEHOLDER = '/\{\{(.+?)\}\}/';
+
     /**
      * @param AiClientInterface $aiClient
      * @param Config $config
@@ -30,187 +33,270 @@ class Enricher
     ) {
     }
 
+    /**
+     * Get the configured enrichment targets in processing order.
+     *
+     * @param int|null $storeId
+     * @return string[]
+     */
     public function getAttributes(?int $storeId = null): array
     {
         return $this->config->getConfiguredAttributes($storeId);
     }
 
+    /**
+     * Substitute current product values in a prompt, including unsaved edits.
+     *
+     * @param string $prompt
+     * @param Product $product
+     * @return string
+     */
     public function parsePrompt(string $prompt, Product $product): string
     {
-        return preg_replace_callback('/\{\{(.+?)\}\}/', function ($matches) use ($product) {
+        return preg_replace_callback(self::PLACEHOLDER, function ($matches) use ($product) {
             return (string) ($product->getData($matches[1]) ?? '');
         }, $prompt);
     }
 
+    /**
+     * Batch when the configured client supports it.
+     *
+     * @param Product $product
+     * @return void
+     */
     public function execute(Product $product): void
     {
-        $pending = $this->collectPending($product);
-        if (empty($pending)) {
+        $codes = $this->getAttributes((int)$product->getStoreId());
+        if ($this->aiClient instanceof BatchAiClientInterface) {
+            $this->enrich($product, $codes, $this->aiClient);
             return;
         }
 
-        $results = $this->generate($product, $pending);
-
-        $this->record($product, $results, $pending);
+        foreach ($codes as $code) {
+            $this->enrichAttribute($product, $code);
+        }
     }
 
     /**
-     * Check cache and collect attributes that need AI generation.
-     * Applies cached values directly to the product as a side effect.
+     * Keep single-field requests and their existing cache keys available to callers.
      *
-     * @return array<string, array{prompt: string, hash: ?string}>
+     * @param Product $product
+     * @param string $attributeCode
+     * @return void
      */
-    private function collectPending(Product $product): array
+    public function enrichAttribute(Product $product, string $attributeCode): void
     {
-        $storeId = (int) $product->getStoreId();
-        $systemPrompt = (string) $this->config->getSystemPrompt($storeId);
-        $pending = [];
+        $this->enrich($product, [$attributeCode], null);
+    }
 
-        foreach ($this->getAttributes($storeId) as $code) {
-            if (!$product->getData('mageos_catalogai_overwrite') && $product->getData($code)) {
+    /**
+     * Resolve prompts before mutating the product, then send only cache misses.
+     *
+     * @param Product $product
+     * @param string[] $codes
+     * @param BatchAiClientInterface|null $batch
+     * @return void
+     */
+    private function enrich(Product $product, array $codes, ?BatchAiClientInterface $batch): void
+    {
+        $templates = $this->collectPrompts($product, $codes);
+        if (!$templates) {
+            return;
+        }
+
+        // A cache hit can write to the product. Freeze the shared context before the first lookup.
+        $context = $batch ? $this->contextBuilder->build($product) : null;
+        $systemPrompt = $this->config->getSystemPrompt((int)$product->getStoreId());
+        $pending = $this->collectPending($product, $templates, $systemPrompt, $context);
+        if (!$pending) {
+            return;
+        }
+
+        $prompts = array_map(static fn (array $item): string => $item['prompt'], $pending);
+        $results = $batch?->generateBatch($systemPrompt, $context ?? '', $prompts) ?? [];
+        foreach ($pending as $code => $item) {
+            $prompt = $item['prompt'];
+            $value = $results[$code] ?? null;
+            if (!is_string($value) || trim($value) === '') {
+                // Earlier results may now be available as real values in a single-field request.
+                $prompt = $this->parsePrompt($templates[$code], $product);
+                $input = $context ? "Product information:\n" . $context . "\n\n" . $prompt : $prompt;
+                $value = $this->aiClient->generate($systemPrompt, $input);
+            }
+            if ($value !== null && trim($value) !== '') {
+                $this->record($product, $code, $item['hash'], $prompt, $value);
+            }
+        }
+    }
+
+    /**
+     * Reuse existing reviews and collect instructions for the remaining fields.
+     *
+     * @param Product $product
+     * @param array $templates
+     * @param string $systemPrompt
+     * @param string|null $context
+     * @return array<string, array{prompt: string, hash: string|null}>
+     */
+    private function collectPending(
+        Product $product,
+        array $templates,
+        string $systemPrompt,
+        ?string $context
+    ): array {
+        $cache = $this->config->isCacheEnabled();
+        $hashes = [];
+        $references = [];
+        $pending = [];
+        foreach ($templates as $code => $template) {
+            $prompt = $this->parsePrompt($template, $product);
+            if ($cache) {
+                // Include referenced inputs even when a pending review left the product value empty.
+                preg_match_all(self::PLACEHOLDER, $template, $matches);
+                $hashes[$code] = $this->hashGenerator->generate(
+                    $prompt,
+                    $systemPrompt,
+                    $code,
+                    (int)$product->getStoreId(),
+                    $context,
+                    array_intersect_key($hashes, array_flip($matches[1]))
+                );
+                if ($this->reuse($product, $code, $hashes[$code], $prompt)) {
+                    continue;
+                }
+            }
+
+            // Metadata can refer to a short description requested in this same response.
+            $instruction = strtr($template, $references);
+            $pending[$code] = [
+                'prompt' => $instruction === $template ? $prompt : $this->parsePrompt($instruction, $product),
+                'hash' => $hashes[$code] ?? null,
+            ];
+            $references['{{' . $code . '}}'] = 'the ' . $code . ' value generated in this response';
+        }
+        return $pending;
+    }
+
+    /**
+     * Collect configured fields that are empty or explicitly marked for overwrite.
+     *
+     * @param Product $product
+     * @param string[] $codes
+     * @return array<string, string>
+     */
+    private function collectPrompts(Product $product, array $codes): array
+    {
+        $prompts = [];
+        foreach ($codes as $code) {
+            $currentValue = $product->getData($code);
+            if (!$product->getData('mageos_catalogai_overwrite') && $currentValue !== null && $currentValue !== '') {
                 continue;
             }
 
             $prompt = $this->promptResolver->resolve($code, $product);
-            if (!$prompt) {
-                continue;
+            if ($prompt) {
+                $prompts[$code] = $prompt;
             }
-
-            $parsedPrompt = $this->parsePrompt($prompt, $product);
-
-            if (!$this->config->isCacheEnabled()) {
-                $pending[$code] = ['prompt' => $parsedPrompt, 'hash' => null];
-                continue;
-            }
-
-            $hash = $this->hashGenerator->generate($parsedPrompt, $systemPrompt, $code, $storeId);
-            $existing = $this->enrichmentRecorder->findByHash($hash, $code, $storeId);
-
-            if ($existing !== null) {
-                $this->applyCachedValue($product, $code, $existing);
-                continue;
-            }
-
-            $pending[$code] = ['prompt' => $parsedPrompt, 'hash' => $hash];
         }
-
-        return $pending;
-    }
-
-    private function applyCachedValue(
-        Product $product,
-        string $code,
-        EnrichmentInterface $enrichment
-    ): void {
-        $status = $enrichment->getStatus();
-        if ($status === EnrichmentInterface::STATUS_APPROVED
-            || $status === EnrichmentInterface::STATUS_APPLIED
-        ) {
-            $product->setData(
-                $code,
-                $enrichment->getAppliedValue() ?? $enrichment->getGeneratedValue()
-            );
-        }
+        return $prompts;
     }
 
     /**
-     * Call AI for all pending attributes in a single batch.
-     * Falls back to individual calls if batch returns empty.
+     * Apply this product's decision, or record a fresh decision for shared raw text.
      *
-     * @param array<string, array{prompt: string, hash: ?string}> $pending
-     * @return array<string, string>
+     * @param Product $product
+     * @param string $code
+     * @param string $hash
+     * @param string $prompt
+     * @return bool
      */
-    private function generate(Product $product, array $pending): array
+    private function reuse(Product $product, string $code, string $hash, string $prompt): bool
     {
-        $systemPrompt = (string) $this->config->getSystemPrompt((int) $product->getStoreId());
-        $prompts = array_map(fn (array $item) => $item['prompt'], $pending);
-
-        $results = $this->aiClient->generateBatch(
-            $systemPrompt,
-            $this->contextBuilder->build($product),
-            $prompts
-        );
-
-        if (!empty($results)) {
-            return $results;
-        }
-
-        // Batch failed — fall back to individual calls
-        $results = [];
-        foreach ($prompts as $code => $prompt) {
-            $value = $this->aiClient->generate($systemPrompt, $prompt);
-            if ($value !== null) {
-                $results[$code] = $value;
-            }
-        }
-
-        return $results;
-    }
-
-    /**
-     * Record enrichments and apply values to the product.
-     *
-     * @param array<string, string> $results
-     * @param array<string, array{prompt: string, hash: ?string}> $pending
-     */
-    private function record(Product $product, array $results, array $pending): void
-    {
-        $storeId = (int) $product->getStoreId();
-
-        foreach ($results as $code => $value) {
-            if (!isset($pending[$code])) {
-                continue;
-            }
-
-            $hash = $pending[$code]['hash'];
-            if ($hash !== null) {
-                $this->recordEnrichment(
-                    $product,
-                    $code,
-                    $hash,
-                    $pending[$code]['prompt'],
-                    $value,
-                    $storeId
-                );
-            }
-
-            if (!$this->config->isApprovalRequired()) {
-                $product->setData($code, $value);
-            }
-        }
-    }
-
-    private function recordEnrichment(
-        Product $product,
-        string $code,
-        string $hash,
-        string $parsedPrompt,
-        string $value,
-        int $storeId
-    ): void {
-        $productId = (int) $product->getId();
-
+        $productId = (int)$product->getId();
+        $storeId = (int)$product->getStoreId();
         if ($productId > 0) {
-            $this->enrichmentRecorder->record(
-                $productId,
-                $storeId,
-                $code,
-                $hash,
-                $parsedPrompt,
-                $value
-            );
+            $review = $this->enrichmentRecorder->findReview($productId, $hash, $code, $storeId);
+            if ($review !== null) {
+                $this->applyReview($product, $code, $review);
+                return true;
+            }
+        }
+
+        $value = $this->enrichmentRecorder->findByHash($hash, $code, $storeId)?->getGeneratedValue();
+        if ($value === null) {
+            return false;
+        }
+        $this->record($product, $code, $hash, $prompt, $value);
+        return true;
+    }
+
+    /**
+     * Persist a review when caching is active. Without a review row, apply the value directly.
+     *
+     * @param Product $product
+     * @param string $attributeCode
+     * @param string|null $hash
+     * @param string $parsedPrompt
+     * @param string $generatedValue
+     * @return void
+     */
+    private function record(
+        Product $product,
+        string $attributeCode,
+        ?string $hash,
+        string $parsedPrompt,
+        string $generatedValue
+    ): void {
+        if ($hash === null) {
+            $product->setData($attributeCode, $generatedValue);
             return;
         }
 
-        // Deferred: product not yet saved, persist after save via observer
+        $productId = (int)$product->getId();
+        $storeId = (int)$product->getStoreId();
+        if ($productId > 0) {
+            $review = $this->enrichmentRecorder->record(
+                $productId,
+                $storeId,
+                $attributeCode,
+                $hash,
+                $parsedPrompt,
+                $generatedValue
+            );
+            $this->applyReview($product, $attributeCode, $review);
+            return;
+        }
+
         $deferred = $product->getData('mageos_catalogai_deferred_enrichments') ?? [];
         $deferred[] = [
-            'attribute_code' => $code,
+            'attribute_code' => $attributeCode,
             'prompt_hash' => $hash,
             'parsed_prompt' => $parsedPrompt,
-            'generated_value' => $value,
+            'generated_value' => $generatedValue,
             'store_id' => $storeId,
         ];
         $product->setData('mageos_catalogai_deferred_enrichments', $deferred);
+        if (!$this->config->isApprovalRequired()) {
+            $product->setData($attributeCode, $generatedValue);
+        }
+    }
+
+    /**
+     * Respect the persisted decision, including one made by a concurrent worker.
+     *
+     * @param Product $product
+     * @param string $attributeCode
+     * @param EnrichmentInterface $review
+     * @return void
+     */
+    private function applyReview(Product $product, string $attributeCode, EnrichmentInterface $review): void
+    {
+        if ($review->getProductId() !== (int)$product->getId()) {
+            return;
+        }
+        $status = $review->getStatus();
+        if ($status === EnrichmentInterface::STATUS_APPROVED || $status === EnrichmentInterface::STATUS_APPLIED) {
+            $product->setData($attributeCode, $review->getAppliedValue() ?? $review->getGeneratedValue());
+        }
     }
 }

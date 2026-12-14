@@ -4,28 +4,16 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Model;
 
-use Magento\CatalogRule\Model\Rule\Condition\Combine;
-use Magento\Rule\Model\AbstractModel;
 use MageOS\CatalogDataAI\Api\Data\ExtractionRuleInterface;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule as ExtractionRuleResource;
 
-class ExtractionRule extends AbstractModel implements ExtractionRuleInterface
+class ExtractionRule extends AbstractRule implements ExtractionRuleInterface
 {
     protected $_eventPrefix = 'mageos_catalogai_extraction_rule';
 
     protected function _construct(): void
     {
         $this->_init(ExtractionRuleResource::class);
-    }
-
-    public function getConditionsInstance(): \Magento\Rule\Model\Condition\Combine
-    {
-        return $this->_conditionFactory->create(Combine::class);
-    }
-
-    public function getActionsInstance(): \Magento\Rule\Model\Action\Collection
-    {
-        return $this->_actionFactory->create(\Magento\Rule\Model\Action\Collection::class);
     }
 
     public function getSourceAttributes(): array

@@ -6,6 +6,8 @@ namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
+use Magento\Eav\Model\Entity\Attribute\Frontend\AbstractFrontend;
+use Magento\Eav\Model\Entity\Attribute\Source\Table;
 use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Model\Product\ProductContextBuilder;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -13,7 +15,9 @@ use PHPUnit\Framework\TestCase;
 
 class ProductContextBuilderTest extends TestCase
 {
+    /** @var Config&MockObject */
     private Config&MockObject $config;
+    /** @var ProductContextBuilder */
     private ProductContextBuilder $builder;
 
     protected function setUp(): void
@@ -186,6 +190,53 @@ class ProductContextBuilderTest extends TestCase
         $result = $this->builder->build($product);
 
         $this->assertSame('', $result);
+    }
+
+    public function testSelectBooleanAndMultiselectValuesUseStoreLabelsBeforeTruncation(): void
+    {
+        $this->config->method('getContextValueMaxLength')->willReturn(10);
+        $color = $this->createAttributeMock('color', 'Farbe', searchable: true);
+        $status = $this->createAttributeMock('status', 'Aktiv', searchable: true);
+        $sizes = $this->createAttributeMock('sizes', 'Größen', visibleOnFront: true);
+        $product = $this->createProductMockWithAttributes(
+            [$color, $status, $sizes],
+            ['color' => '49', 'status' => 0, 'sizes' => '4,5']
+        );
+        $product->method('getStoreId')->willReturn(3);
+
+        foreach ([
+            [$color, 'select', 'Dunkelgrün matt'],
+            [$status, 'boolean', 'Nein'],
+            [$sizes, 'multiselect', 'S, M'],
+        ] as [$attribute, $type, $label]) {
+            $attribute->method('getFrontendInput')->willReturn($type);
+            $frontend = $this->createMock(AbstractFrontend::class);
+            $frontend->expects(self::once())->method('getValue')->with($product)->willReturn($label);
+            $attribute->method('getFrontend')->willReturn($frontend);
+        }
+
+        self::assertSame("Farbe: Dunkelgrün...\nAktiv: Nein\nGrößen: S, M", $this->builder->build($product));
+    }
+
+    public function testUnsavedMultiselectUsesLabelsAndRestoresAttributeStore(): void
+    {
+        $attribute = $this->createAttributeMock('sizes', 'Sizes', searchable: true);
+        $attribute->method('getFrontendInput')->willReturn('multiselect');
+        $attribute->method('getData')->with('store_id')->willReturn(1);
+        $stores = [];
+        $attribute->expects(self::exactly(2))->method('setData')
+            ->willReturnCallback(static function ($key, $value) use (&$stores, $attribute) {
+                self::assertSame('store_id', $key);
+                $stores[] = $value;
+                return $attribute;
+            });
+        $product = $this->createProductMockWithAttributes([$attribute], ['sizes' => [4, 5]]);
+        $product->method('getStoreId')->willReturn(3);
+        $source = $this->createMock(Table::class);
+        $source->expects(self::once())->method('getOptionText')->with('4,5')->willReturn(['S', 'M']);
+        $attribute->method('getSource')->willReturn($source);
+        self::assertSame('Sizes: S, M', $this->builder->build($product));
+        self::assertSame([3, 1], $stores);
     }
 
     // --- Helpers ---

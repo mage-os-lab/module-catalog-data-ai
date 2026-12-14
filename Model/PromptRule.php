@@ -4,28 +4,16 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Model;
 
-use Magento\CatalogRule\Model\Rule\Condition\Combine;
-use Magento\Rule\Model\AbstractModel;
 use MageOS\CatalogDataAI\Api\Data\PromptRuleInterface;
 use MageOS\CatalogDataAI\Model\ResourceModel\PromptRule as PromptRuleResource;
 
-class PromptRule extends AbstractModel implements PromptRuleInterface
+class PromptRule extends AbstractRule implements PromptRuleInterface
 {
     protected $_eventPrefix = 'mageos_catalogai_prompt_rule';
 
     protected function _construct(): void
     {
         $this->_init(PromptRuleResource::class);
-    }
-
-    public function getConditionsInstance(): \Magento\Rule\Model\Condition\Combine
-    {
-        return $this->_conditionFactory->create(Combine::class);
-    }
-
-    public function getActionsInstance(): \Magento\Rule\Model\Action\Collection
-    {
-        return $this->_actionFactory->create(\Magento\Rule\Model\Action\Collection::class);
     }
 
     public function getRuleId(): ?int

@@ -1,6 +1,48 @@
 //
-//  CatalogDataAI — Enrichment status notes on product edit form
+//  CatalogDataAI admin forms
 //
+
+//  Keep the field label and inheritance checkbox above the full-width prompt table.
+.accordion .catalogai-prompt-fields .config .form-list {
+    &,
+    > tbody {
+        display: block;
+    }
+
+    > tbody > tr {
+        display: flex;
+        flex-wrap: wrap;
+
+        > td {
+            padding: 1.6rem 0 0;
+        }
+
+        > .label {
+            width: auto;
+        }
+
+        > .use-default {
+            margin-left: auto;
+        }
+
+        > .value {
+            order: 1;
+            width: 100%;
+        }
+    }
+}
+
+.catalogai-prompt-fields .admin__control-table tbody td:first-child {
+    width: 35%;
+}
+
+.catalogai-prompt-fields .admin__control-table textarea {
+    field-sizing: content;
+}
+
+.catalogai-recommended-prompts {
+    margin-bottom: .8rem;
+}
 
 .catalogai-enrichment-note {
     font-size: 1.2rem;
@@ -24,5 +66,28 @@
 
     &--denied {
         color: @color-gray60;
+    }
+}
+
+.catalogai-preview-controls {
+    display: flex;
+    gap: 1rem;
+
+    .admin__control-text {
+        min-width: 0;
+    }
+
+    button {
+        flex-shrink: 0;
+    }
+}
+
+.catalogai-preview-result {
+    margin-top: 1.5rem;
+
+    > div {
+        margin-top: .5rem;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
     }
 }

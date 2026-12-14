@@ -52,6 +52,24 @@ composer require mage-os/module-catalog-data-ai
 php bin/magento setup:upgrade
 ```
 
+### Upgrading from 1.0
+
+The package is now called `mage-os/module-catalog-data-ai` (it was `mageos/module-catalog-data-ai`):
+
+```bash
+composer remove mageos/module-catalog-data-ai --no-update
+composer require mage-os/module-catalog-data-ai:^2.0
+php bin/magento setup:upgrade
+```
+
+`setup:upgrade` carries the 1.0 settings over:
+
+- Prompts you changed under **Product Fields Auto-Generation** move into the new **Attribute Prompts** table, and a
+  prompt you emptied stays off. Attributes you left at their default get the 2.0 default prompts, which now also
+  cover the meta title, meta keywords and meta description.
+- The OpenAI API key, which 1.0 saved in plain text, is encrypted. A key kept in `app/etc/env.php` is not rewritten:
+  set it again with `bin/magento config:set --lock-env catalog_ai/settings/openai_key <key>`.
+
 ## ⚙️ Configuration
 
 ### 1. Basic Setup
@@ -73,16 +91,32 @@ Navigate to **Admin Panel → Stores → Configuration → Catalog → AI Data E
 
 Under **Product Fields Auto-Generation**, configure any text-compatible product attribute for AI enrichment. The dynamic table lets admins add rows, pick a target attribute, and define its prompt. No code changes needed to enrich custom attributes.
 
+If the table is inherited, clear the checkbox above it to enable editing at the current scope.
+Choose an attribute, then use **Insert recommended prompt** to replace the text in that row.
+Changing the attribute alone keeps your text. Edit the inserted prompt and click **Save Config**
+when ready. Custom attributes get suggestions for either a single line or a longer text field.
+
 **Attribute dropdown** is filtered to `text`, `textarea`, and `texteditor` frontend inputs.
 
-**Default prompts** ship for `short_description` and `description`:
+**Default prompts** ship for these attributes. Remove a row to stop generating that attribute:
 
 | Attribute | Default Prompt |
 |-----------|----------------|
-| `short_description` | "write a very short product description for {{name}} to highlight reasoning for purchase, under 100 words" |
-| `description` | "write a detailed product description for {{name}} with features in bullet list, under 1000 words" |
+| `short_description` | "Write a short product description for {{name}} that highlights the main reason to buy it. Under 100 words. Plain prose, no headings or bullet lists." |
+| `description` | "Write a detailed product description for {{name}}. Open with a one-sentence hook. Follow with 4-6 bullet points covering the key features and benefits. Close with a short paragraph on use cases. Under 1000 words." |
+| `meta_title` | "Write an SEO meta title for the product {{name}}. Under 60 characters. Include the product name near the start. No quotes, no trailing punctuation." |
+| `meta_keyword` | "Write 5 to 10 SEO keywords for the product {{name}}, derived from its name and short description: {{short_description}}. Return a single comma-separated list. Lowercase. No duplicates, no hashtags, no trailing punctuation." |
+| `meta_description` | "Write an SEO meta description for the product {{name}} based on its short description: {{short_description}}. Between 140 and 160 characters. One sentence. Include a clear value proposition. No quotes." |
 
-Add rows for `meta_title`, `meta_keyword`, `meta_description`, or any custom attribute to extend coverage.
+Add rows for any custom attribute to extend coverage.
+
+The OpenAI client sends the fields that still need content in one structured request per product.
+Each field keeps its own instructions. Place a source field above any prompts that reference it.
+For example, the default metadata prompts can use the short description generated in the same response.
+
+If the model rejects structured output, the module requests each field separately. A partial response
+keeps valid values and retries only missing, blank or invalid fields. Rate limits and server errors
+use the bounded retry described below.
 
 ### 3. Advanced Settings
 
@@ -91,6 +125,11 @@ Fine-tune AI behavior:
 - **Temperature**: Creativity level (0.0-1.0)
 - **Frequency Penalty**: Reduce repetitive content (-2.0 to 2.0)
 - **Presence Penalty**: Encourage variety (-2.0 to 2.0)
+
+**Product Context Max Value Length** limits each value in the product information sent alongside the
+prompts. The default is 500 characters. Set it to 0 to disable truncation. This context includes
+searchable or storefront-visible attributes, even when the prompt does not reference them. Option
+attributes use their store labels. Explicit `{{attribute_code}}` placeholders still use raw product data.
 
 ### 4. Asynchronous Processing Setup
 
@@ -103,7 +142,7 @@ For better performance with high-volume stores:
 
 Under **Settings**, two options control the review workflow:
 
-- **Enrichment Cache**: When enabled, every generation is logged to `mageos_catalogai_product_enrichment` and keyed by a SHA-256 hash of the prompt + system prompt + attribute + store. Subsequent calls with identical input reuse the cached result instead of calling the API.
+- **Enrichment Cache**: The module checks each field separately. Reuse requires matching product context, prompt, referenced fields, system prompt, attribute and store view. Each product has its own record in `mageos_catalogai_product_enrichment`. Approvals, edits and denials apply only to that product.
 - **Approval Workflow**: Depends on the cache being enabled. Choose between `auto-approve` (apply immediately) and `require-approval` (hold generated values until an admin reviews them in **Catalog → AI Enrichment Review**).
 
 In `require-approval` mode, new enrichments are recorded with `pending` status and are not written to products until an admin approves them from the review grid.
@@ -126,6 +165,18 @@ For existing products without AI-generated content:
 3. Choose from Actions dropdown:
    - **AI Enrich**: Replace all content (overwrites existing)
    - **AI Enrich (Safe)**: Only fill empty fields
+   - **AI Extract Attributes**: Run matching extraction rules and hold the results for review. The existing `mageosEnrichProductProcessor` worker handles both operations.
+
+### Product Conditions and Prompt Preview
+
+Open **Catalog → AI Prompt Rules** or **Catalog → AI Extraction Rules** and expand **Product Conditions**.
+Use **+** to add a category, an attribute or a group of conditions. Leave the section empty to match all
+products in the selected store views. To make a product attribute available here, enable **Use for Promo
+Rule Conditions** in its storefront properties.
+
+In a prompt rule, enter a product SKU under **Preview for SKU** and click **Preview Prompt**. The preview
+substitutes product data into the current template, including unsaved edits. It does not save the rule,
+update the product or call the AI provider.
 
 ### Reviewing Generated Content
 
@@ -163,6 +214,9 @@ Each note includes a **View details** link that opens the full enrichment record
 
 ## 🎯 Prompt Customization
 
+Try [eight prompts with sample inputs and outputs](docs/prompt-examples.md) for product cards,
+long descriptions, structured HTML, metadata and custom attributes.
+
 ### Using Product Variables
 
 Prompts support dynamic variables from product data:
@@ -173,7 +227,9 @@ Write a description for {{name}} priced at {{price}}. Key features: {{short_desc
 
 ### Available Variables
 
-Any product attribute code can be referenced as `{{attribute_code}}` and will be substituted with that attribute's current value at generation time. Common examples:
+Use the exact attribute code without spaces inside `{{attribute_code}}`. The module inserts the
+product's current raw value. A missing value becomes empty, and a dropdown may supply an option ID.
+Text attributes work well for facts you want the model to quote.
 
 - `{{name}}`: Product name
 - `{{price}}`: Product price
@@ -189,17 +245,6 @@ Any product attribute code can be referenced as `{{attribute_code}}` and will be
 3. **Set Constraints**: Specify word/character limits
 4. **Define Format**: Request bullet points, paragraphs, or specific structures
 
-Example optimized prompt:
-```
-Create a compelling product description for {{name}}:
-- Target audience: [your customer type]
-- Tone: Professional yet engaging
-- Length: 150-200 words
-- Include key benefits and features
-- End with a call-to-action
-- Focus on {{category}} category specifics
-```
-
 ## 🔧 Troubleshooting
 
 ### Common Issues
@@ -210,7 +255,7 @@ Create a compelling product description for {{name}}:
 - Ensure API key has appropriate permissions
 
 **Rate Limiting**
-- The extension includes automatic backoff mechanisms
+- Text generation and extraction retry a transient HTTP error once. A retry delay over two seconds returns the error immediately so the worker or product save does not stall.
 - Consider using async processing for bulk operations
 - Monitor your OpenAI usage dashboard
 

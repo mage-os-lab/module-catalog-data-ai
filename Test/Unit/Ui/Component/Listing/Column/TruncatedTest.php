@@ -12,6 +12,7 @@ use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponent\Processor;
 use Magento\Framework\View\Element\UiComponentFactory;
 use MageOS\CatalogDataAI\Ui\Component\Listing\Column\Truncated;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class TruncatedTest extends TestCase
@@ -65,6 +66,7 @@ class TruncatedTest extends TestCase
     /**
      * @dataProvider truncationProvider
      */
+    #[DataProvider('truncationProvider')]
     public function testPrepareDataSourceTruncation(string $input, string $expected): void
     {
         $dataSource = [

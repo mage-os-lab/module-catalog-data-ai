@@ -21,6 +21,9 @@
     </settings>
     <dataSource name="mageos_catalogai_extraction_rule_listing_data_source" component="Magento_Ui/js/grid/provider">
         <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">rule_id</param>
+            </storageConfig>
             <updateUrl path="mui/index/render"/>
         </settings>
         <dataProvider class="Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider" name="mageos_catalogai_extraction_rule_listing_data_source">

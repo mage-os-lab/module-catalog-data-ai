@@ -8,139 +8,113 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 
+use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ProductRepository;
+use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use MageOS\CatalogDataAI\Model\Product\Consumer;
 use MageOS\CatalogDataAI\Model\Product\Enricher;
 use MageOS\CatalogDataAI\Model\Product\Request;
-use MageOS\CatalogDataAI\Test\Unit\Trait\ProductMockTrait;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class ConsumerTest extends TestCase
 {
-    use ProductMockTrait;
-
     private Enricher&MockObject $enricher;
     private ProductRepository&MockObject $productRepository;
-    private StoreManagerInterface&MockObject $storeManager;
     private Consumer $consumer;
+    private int $currentStore = 0;
 
     protected function setUp(): void
     {
         $this->enricher = $this->createMock(Enricher::class);
-        $this->productRepository = $this->getMockBuilder(ProductRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getById', 'save'])
-            ->getMock();
-        $this->storeManager = $this->createMock(StoreManagerInterface::class);
-        $this->consumer = new Consumer(
-            $this->enricher,
-            $this->productRepository,
-            $this->storeManager
-        );
+        $this->enricher->method('getAttributes')->willReturn(['description', 'meta_title']);
+        $this->productRepository = $this->createMock(ProductRepository::class);
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturnCallback(function (): StoreInterface {
+            $store = $this->createStub(StoreInterface::class);
+            $store->method('getId')->willReturn($this->currentStore);
+            return $store;
+        });
+        $storeManager->method('setCurrentStore')->willReturnCallback(function ($store): void {
+            $this->currentStore = $store instanceof StoreInterface ? (int)$store->getId() : $store;
+        });
+        $this->consumer = new Consumer($this->enricher, $this->productRepository, $storeManager);
     }
 
-    /**
-     * @return void
-     */
-    public function testExecuteSetsStoreToZero(): void
+    public function testUnchangedContentSkipsSaveAcrossStoreViews(): void
     {
-        $request = $this->createRequestMock(42, false);
-        $product = $this->createProductMock();
-        $product->method('hasDataChanges')->willReturn(false);
+        $stores = [];
+        $this->productRepository->expects(self::exactly(2))->method('getById')
+            ->willReturnCallback(function ($id, $editMode, $storeId, $forceReload) use (&$stores) {
+                self::assertSame(42, $id);
+                self::assertFalse($editMode);
+                self::assertTrue($forceReload);
+                self::assertSame($this->currentStore, $storeId);
+                $stores[] = $storeId;
+                return $this->product();
+            });
+        $this->productRepository->expects(self::never())->method('save');
+        $this->enricher->expects(self::exactly(2))->method('execute')
+            ->willReturnCallback(function (Product $product): void {
+                self::assertSame($this->currentStore === 2, (bool)$product->getData('mageos_catalogai_overwrite'));
+                $product->setData('description', 'Existing');
+                $product->setData('unrelated_flag', true);
+            });
 
+        $this->consumer->execute(new Request(42, false, 1));
+        self::assertSame(0, $this->currentStore);
+        $this->consumer->execute(new Request(42, true, 2));
+        self::assertSame(0, $this->currentStore);
+        self::assertSame([1, 2], $stores);
+    }
+
+    public function testSavesChangedTargetsOnceWithoutTheOverwriteFlag(): void
+    {
+        $product = $this->product();
         $this->productRepository->method('getById')->willReturn($product);
+        $this->enricher->expects(self::once())->method('execute')
+            ->willReturnCallback(static function (Product $product): void {
+                self::assertTrue($product->getData('mageos_catalogai_overwrite'));
+                $product->setData('description', 'Changed');
+                $product->setData('meta_title', 'New title');
+            });
+        $this->productRepository->expects(self::once())->method('save')
+            ->with($product)->willReturnCallback(function (Product $product) {
+                self::assertSame(1, $this->currentStore);
+                self::assertFalse($product->hasData('mageos_catalogai_overwrite'));
+                return $product;
+            });
 
-        $this->storeManager->expects($this->once())
-            ->method('setCurrentStore')
-            ->with(0);
-
-        $this->consumer->execute($request);
+        $this->consumer->execute(new Request(42, true, 1));
+        self::assertSame(0, $this->currentStore);
     }
 
-    /**
-     * @return void
-     */
-    public function testExecuteLoadsProductById(): void
+    public function testRestoresStoreAndClearsFlagOnFailure(): void
     {
-        $productId = 42;
-        $request = $this->createRequestMock($productId, false);
-        $product = $this->createProductMock();
-        $product->method('hasDataChanges')->willReturn(false);
-
-        $this->productRepository->expects($this->once())
-            ->method('getById')
-            ->with($productId)
-            ->willReturn($product);
-
-        $this->consumer->execute($request);
-    }
-
-    /**
-     * @return void
-     */
-    public function testExecuteSetsOverwriteFlag(): void
-    {
-        $overwrite = true;
-        $request = $this->createRequestMock(42, $overwrite);
-        $product = $this->createProductMock();
-        $product->method('hasDataChanges')->willReturn(false);
-
+        $this->currentStore = 3;
+        $product = $this->product();
         $this->productRepository->method('getById')->willReturn($product);
+        $this->productRepository->expects(self::never())->method('save');
+        $failure = new \RuntimeException('Provider unavailable');
+        $this->enricher->expects(self::once())->method('execute')->willThrowException($failure);
 
-        $product->expects($this->once())
-            ->method('setData')
-            ->with('mageos_catalogai_overwrite', $overwrite);
-
-        $this->consumer->execute($request);
+        try {
+            $this->consumer->execute(new Request(42, true, 0));
+            self::fail('Expected the original exception');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($failure, $exception);
+        }
+        self::assertSame(3, $this->currentStore);
+        self::assertFalse($product->hasData('mageos_catalogai_overwrite'));
     }
 
-    /**
-     * @return void
-     */
-    public function testExecuteSavesProductWhenChanged(): void
+    private function product(): Product
     {
-        $request = $this->createRequestMock(42, false);
-        $product = $this->createProductMock();
-        $product->method('hasDataChanges')->willReturn(true);
-
-        $this->productRepository->method('getById')->willReturn($product);
-
-        $this->productRepository->expects($this->once())
-            ->method('save')
-            ->with($product);
-
-        $this->consumer->execute($request);
-    }
-
-    /**
-     * @return void
-     */
-    public function testExecuteDoesNotSaveWhenUnchanged(): void
-    {
-        $request = $this->createRequestMock(42, false);
-        $product = $this->createProductMock();
-        $product->method('hasDataChanges')->willReturn(false);
-
-        $this->productRepository->method('getById')->willReturn($product);
-
-        $this->productRepository->expects($this->never())
-            ->method('save');
-
-        $this->consumer->execute($request);
-    }
-
-    /**
-     * @param int $id
-     * @param bool $overwrite
-     * @return Request&MockObject
-     */
-    private function createRequestMock(int $id, bool $overwrite): Request&MockObject
-    {
-        $request = $this->createMock(Request::class);
-        $request->method('getId')->willReturn($id);
-        $request->method('getOverwrite')->willReturn($overwrite);
-        return $request;
+        // Keep Magento's real data and change tracking.
+        $product = (new \ReflectionClass(Product::class))->newInstanceWithoutConstructor();
+        $product->setData('description', 'Existing');
+        $product->setDataChanges(false);
+        return $product;
     }
 }
