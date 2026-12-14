@@ -31,6 +31,18 @@ class PublisherTest extends TestCase
     /**
      * @return void
      */
+    public function testExtractPublishesToItsOwnTopicWithoutOverwrite(): void
+    {
+        $request = new Request(42, false, 3);
+        $this->requestFactory->expects(self::once())->method('create')
+            ->with(['id' => 42, 'overwrite' => false, 'storeId' => 3])
+            ->willReturn($request);
+        $this->messagePublisher->expects(self::once())->method('publish')
+            ->with('mageos.product.extract', $request);
+
+        $this->publisher->extract('42', 3);
+    }
+
     public function testExecuteCreatesRequestWithCorrectParams(): void
     {
         $productId = 42;

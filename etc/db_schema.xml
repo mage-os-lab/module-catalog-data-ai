@@ -18,10 +18,11 @@
             <column name="entity_id"/>
         </constraint>
         <constraint xsi:type="foreign" referenceId="FK_CATALOGAI_ENRICHMENT_PRODUCT_ID" table="mageos_catalogai_product_enrichment" column="product_id" referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
-        <constraint xsi:type="unique" referenceId="UNQ_CATALOGAI_ENRICHMENT_HASH_ATTR_STORE">
+        <constraint xsi:type="unique" referenceId="UNQ_7F8C3DC2B4BFEAF3086D40ABD682BDE0">
             <column name="prompt_hash"/>
             <column name="attribute_code"/>
             <column name="store_id"/>
+            <column name="product_id"/>
         </constraint>
 
         <index referenceId="IDX_CATALOGAI_ENRICHMENT_PRODUCT_STORE" indexType="btree">

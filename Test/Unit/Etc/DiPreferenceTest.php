@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Test\Unit\Etc;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DiPreferenceTest extends TestCase
@@ -31,6 +32,7 @@ class DiPreferenceTest extends TestCase
     /**
      * @dataProvider preferenceProvider
      */
+    #[DataProvider('preferenceProvider')]
     public function testPreferenceTypeImplementsItsInterface(string $for, string $type): void
     {
         $this->assertTrue(interface_exists($for), "$for is not an interface");

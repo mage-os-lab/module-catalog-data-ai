@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 
+use GuzzleHttp\Psr7\Response;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Model\Config;
@@ -86,15 +87,37 @@ class EnricherTest extends TestCase
 
     public function testEnrichAttributeSkipsExistingValueWithoutOverwrite(): void
     {
-        $product = $this->createProductMock([
-            'description' => 'Existing description',
-            'mageos_catalogai_overwrite' => false,
-        ]);
-
         $this->promptResolver->expects($this->never())->method('resolve');
-        $this->hashGenerator->expects($this->never())->method('generate');
+        $this->enrichmentRecorder->expects(self::never())->method('findReview');
+        $this->enrichmentRecorder->expects(self::never())->method('findByHash');
+        $this->aiClient->expects(self::never())->method('generate');
 
-        $this->enricher->enrichAttribute($product, 'description');
+        foreach (['Existing title', '0', 0] as $title) {
+            $product = $this->createProductMock(['meta_title' => $title], id: 42);
+            $product->expects(self::never())->method('setData');
+            $this->enricher->enrichAttribute($product, 'meta_title');
+        }
+    }
+
+    public function testEmptyValuesAndExplicitOverwriteCanUseAnApprovedReview(): void
+    {
+        $this->promptResolver->method('resolve')->willReturn('Write a title');
+        $this->config->method('isCacheEnabled')->willReturn(true);
+        $review = $this->createStub(EnrichmentInterface::class);
+        $review->method('getProductId')->willReturn(42);
+        $review->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
+        $review->method('getGeneratedValue')->willReturn('New title');
+        $this->enrichmentRecorder->expects(self::exactly(3))->method('findReview')->willReturn($review);
+        $this->aiClient->expects(self::never())->method('generate');
+
+        foreach ([[null, false], ['', false], ['0', true]] as [$title, $overwrite]) {
+            $product = $this->createProductMock([
+                'meta_title' => $title,
+                'mageos_catalogai_overwrite' => $overwrite,
+            ], id: 42);
+            $product->expects(self::once())->method('setData')->with('meta_title', 'New title');
+            $this->enricher->enrichAttribute($product, 'meta_title');
+        }
     }
 
     public function testEnrichAttributeSkipsWhenNoPromptConfigured(): void
@@ -119,12 +142,13 @@ class EnricherTest extends TestCase
         $this->setUpCacheHitScenario('Describe Widget', 'somehash', 1);
 
         $enrichment = $this->createMock(EnrichmentInterface::class);
+        $enrichment->method('getProductId')->willReturn(123);
         $enrichment->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
         $enrichment->method('getGeneratedValue')->willReturn('AI text');
         $enrichment->method('getAppliedValue')->willReturn(null);
 
-        $this->enrichmentRecorder->method('findByHash')
-            ->with('somehash', 'description', 1)
+        $this->enrichmentRecorder->method('findReview')
+            ->with(123, 'somehash', 'description', 1)
             ->willReturn($enrichment);
 
         $this->enricher->enrichAttribute($product, 'description');
@@ -139,12 +163,13 @@ class EnricherTest extends TestCase
         $this->setUpCacheHitScenario('Describe Widget', 'somehash', 1);
 
         $enrichment = $this->createMock(EnrichmentInterface::class);
+        $enrichment->method('getProductId')->willReturn(123);
         $enrichment->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPLIED);
         $enrichment->method('getGeneratedValue')->willReturn('original');
         $enrichment->method('getAppliedValue')->willReturn('edited');
 
-        $this->enrichmentRecorder->method('findByHash')
-            ->with('somehash', 'description', 1)
+        $this->enrichmentRecorder->method('findReview')
+            ->with(123, 'somehash', 'description', 1)
             ->willReturn($enrichment);
 
         $this->enricher->enrichAttribute($product, 'description');
@@ -159,10 +184,11 @@ class EnricherTest extends TestCase
         $this->setUpCacheHitScenario('Describe Widget', 'somehash', 1);
 
         $enrichment = $this->createMock(EnrichmentInterface::class);
+        $enrichment->method('getProductId')->willReturn(123);
         $enrichment->method('getStatus')->willReturn(EnrichmentInterface::STATUS_PENDING);
 
-        $this->enrichmentRecorder->method('findByHash')
-            ->with('somehash', 'description', 1)
+        $this->enrichmentRecorder->method('findReview')
+            ->with(123, 'somehash', 'description', 1)
             ->willReturn($enrichment);
 
         $this->enricher->enrichAttribute($product, 'description');
@@ -178,16 +204,60 @@ class EnricherTest extends TestCase
         $this->setUpCacheHitScenario('Describe Widget', 'somehash', 1);
 
         $enrichment = $this->createMock(EnrichmentInterface::class);
+        $enrichment->method('getProductId')->willReturn(123);
         $enrichment->method('getStatus')->willReturn(EnrichmentInterface::STATUS_DENIED);
 
-        $this->enrichmentRecorder->method('findByHash')
-            ->with('somehash', 'description', 1)
+        $this->enrichmentRecorder->method('findReview')
+            ->with(123, 'somehash', 'description', 1)
             ->willReturn($enrichment);
 
         $this->enricher->enrichAttribute($product, 'description');
 
         $descriptionCalls = array_filter($this->getProductSetDataCalls(), fn ($c) => $c['key'] === 'description');
         $this->assertEmpty($descriptionCalls);
+    }
+
+    public function testAutoApprovalReusesOnlyRawTextFromAnotherProduct(): void
+    {
+        $product = $this->createProductMock(['name' => 'Mug'], storeId: 1, id: 2, trackSetData: true);
+        $this->setUpCacheHitScenario('Describe Mug', 'hash', 1);
+        $shared = $this->createMock(EnrichmentInterface::class);
+        $shared->method('getGeneratedValue')->willReturn('Mug');
+        $shared->expects(self::never())->method('getAppliedValue');
+        $shared->expects(self::never())->method('getStatus');
+        $this->enrichmentRecorder->method('findReview')->willReturn(null);
+        $this->enrichmentRecorder->method('findByHash')->willReturn($shared);
+        $this->aiClient->expects(self::never())->method('generate');
+
+        $own = $this->createStub(EnrichmentInterface::class);
+        $own->method('getProductId')->willReturn(2);
+        $own->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
+        $own->method('getGeneratedValue')->willReturn('Mug');
+        $this->enrichmentRecorder->expects(self::once())->method('record')
+            ->with(2, 1, 'description', 'hash', 'Describe Mug', 'Mug')
+            ->willReturn($own);
+
+        $this->enricher->enrichAttribute($product, 'description');
+        self::assertSame([['key' => 'description', 'value' => 'Mug']], $this->getProductSetDataCalls());
+    }
+
+    public function testNewProductDefersItsOwnReviewEvenOnACacheHit(): void
+    {
+        $product = $this->createProductMock(['name' => 'Mug'], storeId: 1, id: 0, trackSetData: true);
+        $this->setUpCacheHitScenario('Describe Mug', 'hash', 1);
+        $this->config->method('isApprovalRequired')->willReturn(true);
+        $shared = $this->createStub(EnrichmentInterface::class);
+        $shared->method('getGeneratedValue')->willReturn('Mug');
+        $this->enrichmentRecorder->method('findByHash')->willReturn($shared);
+        $this->enrichmentRecorder->expects(self::never())->method('findReview');
+        $this->enrichmentRecorder->expects(self::never())->method('record');
+        $this->aiClient->expects(self::never())->method('generate');
+
+        $this->enricher->enrichAttribute($product, 'description');
+        $calls = $this->getProductSetDataCalls();
+        self::assertCount(1, $calls);
+        self::assertSame('mageos_catalogai_deferred_enrichments', $calls[0]['key']);
+        self::assertSame('Mug', $calls[0]['value'][0]['generated_value']);
     }
 
     // --- enrichAttribute with overwrite ---
@@ -212,11 +282,12 @@ class EnricherTest extends TestCase
             ->willReturn('somehash');
 
         $enrichment = $this->createMock(EnrichmentInterface::class);
+        $enrichment->method('getProductId')->willReturn(123);
         $enrichment->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
         $enrichment->method('getGeneratedValue')->willReturn('AI text');
         $enrichment->method('getAppliedValue')->willReturn(null);
 
-        $this->enrichmentRecorder->method('findByHash')->willReturn($enrichment);
+        $this->enrichmentRecorder->method('findReview')->willReturn($enrichment);
 
         $this->enricher->enrichAttribute($product, 'description');
     }
@@ -263,7 +334,11 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->setUpCacheMissScenario('Describe Widget', 'hash1', 1, 'Generated text');
-        $this->config->method('isApprovalRequired')->willReturn(false);
+        $review = $this->createStub(EnrichmentInterface::class);
+        $review->method('getProductId')->willReturn(42);
+        $review->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
+        $review->method('getGeneratedValue')->willReturn('Generated text');
+        $this->enrichmentRecorder->method('record')->willReturn($review);
 
         $this->enricher->enrichAttribute($product, 'description');
 
@@ -278,7 +353,11 @@ class EnricherTest extends TestCase
         $product = $this->createProductMock(['name' => 'Widget'], storeId: 1, id: 42, trackSetData: true);
 
         $this->setUpCacheMissScenario('Describe Widget', 'hash1', 1, 'Generated text');
-        $this->config->method('isApprovalRequired')->willReturn(true);
+        $review = $this->createStub(EnrichmentInterface::class);
+        $review->method('getProductId')->willReturn(42);
+        $review->method('getStatus')->willReturn(EnrichmentInterface::STATUS_PENDING);
+        $review->method('getGeneratedValue')->willReturn('Generated text');
+        $this->enrichmentRecorder->method('record')->willReturn($review);
 
         $this->enricher->enrichAttribute($product, 'description');
 
@@ -398,7 +477,7 @@ class EnricherTest extends TestCase
         $this->assertContains(['key' => 'short_description', 'value' => 'AI text'], $this->getProductSetDataCalls());
     }
 
-    public function testExecuteRetriesOnErrorException(): void
+    public function testExecuteDoesNotRetryAnInvalidRequest(): void
     {
         $product = $this->createProductMock(
             ['name' => 'Widget', 'store_id' => 1],
@@ -416,18 +495,13 @@ class EnricherTest extends TestCase
         $this->config->method('isCacheEnabled')->willReturn(false);
         $this->config->method('getSystemPrompt')->willReturn('system');
 
-        $errorException = (new \ReflectionClass(ErrorException::class))->newInstanceWithoutConstructor();
-
-        $this->aiClient->expects($this->exactly(2))
+        $errorException = new ErrorException(['message' => 'Invalid model'], new Response(400));
+        $this->aiClient->expects(self::once())
             ->method('generate')
-            ->willReturnOnConsecutiveCalls(
-                $this->throwException($errorException),
-                'AI text'
-            );
+            ->willThrowException($errorException);
 
+        $this->expectExceptionObject($errorException);
         $this->enricher->execute($product);
-
-        $this->assertContains(['key' => 'description', 'value' => 'AI text'], $this->getProductSetDataCalls());
     }
 
     // --- getAttributes ---

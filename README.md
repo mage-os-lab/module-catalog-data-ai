@@ -124,7 +124,7 @@ For better performance with high-volume stores:
 
 Under **Settings**, two options control the review workflow:
 
-- **Enrichment Cache**: When enabled, every generation is logged to `mageos_catalogai_product_enrichment` and keyed by a SHA-256 hash of the prompt + system prompt + attribute + store. Subsequent calls with identical input reuse the cached result instead of calling the API.
+- **Enrichment Cache**: Products with identical prompts, system prompts, attributes and store views can reuse the raw AI response. Each product has its own record in `mageos_catalogai_product_enrichment`. Approvals, edits and denials apply only to that product.
 - **Approval Workflow**: Depends on the cache being enabled. Choose between `auto-approve` (apply immediately) and `require-approval` (hold generated values until an admin reviews them in **Catalog → AI Enrichment Review**).
 
 In `require-approval` mode, new enrichments are recorded with `pending` status and are not written to products until an admin approves them from the review grid.
@@ -147,6 +147,7 @@ For existing products without AI-generated content:
 3. Choose from Actions dropdown:
    - **AI Enrich**: Replace all content (overwrites existing)
    - **AI Enrich (Safe)**: Only fill empty fields
+   - **AI Extract Attributes**: Run matching extraction rules and hold the results for review. The existing `mageosEnrichProductProcessor` worker handles both operations.
 
 ### Reviewing Generated Content
 
@@ -231,7 +232,7 @@ Create a compelling product description for {{name}}:
 - Ensure API key has appropriate permissions
 
 **Rate Limiting**
-- The extension includes automatic backoff mechanisms
+- Text generation and extraction retry a transient HTTP error once. A retry delay over two seconds returns the error immediately so the worker or product save does not stall.
 - Consider using async processing for bulk operations
 - Monitor your OpenAI usage dashboard
 
