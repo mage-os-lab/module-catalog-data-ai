@@ -196,6 +196,9 @@ Each note includes a **View details** link that opens the full enrichment record
 
 ## 🎯 Prompt Customization
 
+Try [eight prompts with sample inputs and outputs](docs/prompt-examples.md) for product cards,
+long descriptions, structured HTML, metadata and custom attributes.
+
 ### Using Product Variables
 
 Prompts support dynamic variables from product data:
@@ -206,7 +209,9 @@ Write a description for {{name}} priced at {{price}}. Key features: {{short_desc
 
 ### Available Variables
 
-Any product attribute code can be referenced as `{{attribute_code}}` and will be substituted with that attribute's current value at generation time. Common examples:
+Use the exact attribute code without spaces inside `{{attribute_code}}`. The module inserts the
+product's current raw value. A missing value becomes empty, and a dropdown may supply an option ID.
+Text attributes work well for facts you want the model to quote.
 
 - `{{name}}`: Product name
 - `{{price}}`: Product price
@@ -221,17 +226,6 @@ Any product attribute code can be referenced as `{{attribute_code}}` and will be
 2. **Use Context**: Reference product attributes to create relevant content
 3. **Set Constraints**: Specify word/character limits
 4. **Define Format**: Request bullet points, paragraphs, or specific structures
-
-Example optimized prompt:
-```
-Create a compelling product description for {{name}}:
-- Target audience: [your customer type]
-- Tone: Professional yet engaging
-- Length: 150-200 words
-- Include key benefits and features
-- End with a call-to-action
-- Focus on {{category}} category specifics
-```
 
 ## 🔧 Troubleshooting
 
