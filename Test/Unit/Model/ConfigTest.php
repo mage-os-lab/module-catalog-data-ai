@@ -13,6 +13,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Store\Model\ScopeInterface;
 use MageOS\CatalogDataAI\Model\Config;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,7 @@ class ConfigTest extends TestCase
      * @param bool $enabled
      * @dataProvider booleanFlagDataProvider
      */
+    #[DataProvider('booleanFlagDataProvider')]
     public function testIsEnabled(bool $enabled): void
     {
         $this->scopeConfig->expects($this->once())
@@ -58,6 +60,7 @@ class ConfigTest extends TestCase
      * @param bool $enabled
      * @dataProvider booleanFlagDataProvider
      */
+    #[DataProvider('booleanFlagDataProvider')]
     public function testIsAsync(bool $enabled): void
     {
         $this->scopeConfig->expects($this->once())
@@ -72,6 +75,7 @@ class ConfigTest extends TestCase
      * @param bool $enabled
      * @dataProvider booleanFlagDataProvider
      */
+    #[DataProvider('booleanFlagDataProvider')]
     public function testIsCacheEnabled(bool $enabled): void
     {
         $this->scopeConfig->expects($this->once())
@@ -86,6 +90,7 @@ class ConfigTest extends TestCase
      * @param bool $enabled
      * @dataProvider booleanFlagDataProvider
      */
+    #[DataProvider('booleanFlagDataProvider')]
     public function testIsApprovalRequired(bool $enabled): void
     {
         $this->scopeConfig->expects($this->once())

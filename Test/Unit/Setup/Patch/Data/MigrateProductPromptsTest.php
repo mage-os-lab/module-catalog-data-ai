@@ -9,6 +9,7 @@ use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Setup\Patch\Data\MigrateProductPrompts;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -92,6 +93,7 @@ class MigrateProductPromptsTest extends TestCase
      *
      * @dataProvider emptyPrompts
      */
+    #[DataProvider('emptyPrompts')]
     public function testAPromptEmptiedIn10DropsItsRow(string $emptyPrompt): void
     {
         $this->givenConfig(['catalog_ai/product/short_description' => $emptyPrompt]);
