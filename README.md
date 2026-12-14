@@ -91,6 +91,11 @@ Navigate to **Admin Panel → Stores → Configuration → Catalog → AI Data E
 
 Under **Product Fields Auto-Generation**, configure any text-compatible product attribute for AI enrichment. The dynamic table lets admins add rows, pick a target attribute, and define its prompt. No code changes needed to enrich custom attributes.
 
+If the table is inherited, clear the checkbox above it to enable editing at the current scope.
+Choose an attribute, then use **Insert recommended prompt** to replace the text in that row.
+Changing the attribute alone keeps your text. Edit the inserted prompt and click **Save Config**
+when ready. Custom attributes get suggestions for either a single line or a longer text field.
+
 **Attribute dropdown** is filtered to `text`, `textarea`, and `texteditor` frontend inputs.
 
 **Default prompts** ship for these attributes. Remove a row to stop generating that attribute:

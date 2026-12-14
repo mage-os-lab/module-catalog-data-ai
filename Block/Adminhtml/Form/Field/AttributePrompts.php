@@ -4,14 +4,49 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Block\Adminhtml\Form\Field;
 
+use Magento\Backend\Block\Template\Context;
 use Magento\Config\Block\System\Config\Form\Field\FieldArray\AbstractFieldArray;
+use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Serialize\Serializer\Json;
+use MageOS\CatalogDataAI\Model\Data\RecommendedPrompts;
 
 class AttributePrompts extends AbstractFieldArray
 {
     private ?AttributeColumn $attributeColumnRenderer = null;
     private ?PromptColumn $promptColumnRenderer = null;
+
+    /**
+     * @param Context $context
+     * @param RecommendedPrompts $recommendedPrompts
+     * @param Json $json
+     * @param array $data
+     */
+    public function __construct(
+        Context $context,
+        private readonly RecommendedPrompts $recommendedPrompts,
+        private readonly Json $json,
+        array $data = []
+    ) {
+        parent::__construct($context, $data);
+    }
+
+    /**
+     * Load the library once for the table, outside the JavaScript row template.
+     *
+     * @param AbstractElement $element
+     * @return string
+     */
+    protected function _getElementHtml(AbstractElement $element): string
+    {
+        $init = $this->json->serialize([
+            'MageOS_CatalogDataAI/js/form/recommended-prompts' => $this->recommendedPrompts->getPrompts(),
+        ]);
+
+        return '<div data-mage-init="' . $this->_escaper->escapeHtmlAttr($init) . '">'
+            . parent::_getElementHtml($element) . '</div>';
+    }
 
     protected function _prepareToRender(): void
     {
@@ -26,7 +61,7 @@ class AttributePrompts extends AbstractFieldArray
         ]);
 
         $this->_addAfter = false;
-        $this->_addButtonLabel = __('Add Attribute');
+        $this->_addButtonLabel = (string)__('Add Attribute');
     }
 
     /**
