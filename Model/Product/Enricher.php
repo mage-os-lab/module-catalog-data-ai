@@ -8,7 +8,6 @@ use Magento\Catalog\Model\Product;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Model\Config;
-use OpenAI\Exceptions\ErrorException;
 
 class Enricher
 {
@@ -132,14 +131,7 @@ class Enricher
     public function execute(Product $product): void
     {
         foreach ($this->getAttributes((int) $product->getStoreId()) as $attributeCode) {
-            try {
-                $this->enrichAttribute($product, $attributeCode);
-            } catch (ErrorException $e) {
-                // try it one more time just in case we failed to catch the limit in backoff
-                sleep(60);
-                $this->enrichAttribute($product, $attributeCode);
-            }
+            $this->enrichAttribute($product, $attributeCode);
         }
-        //@TODO: throw exception?
     }
 }

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 
+use GuzzleHttp\Psr7\Response;
 use MageOS\CatalogDataAI\Api\AiClientInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Model\Config;
@@ -454,7 +455,7 @@ class EnricherTest extends TestCase
         $this->assertContains(['key' => 'short_description', 'value' => 'AI text'], $this->getProductSetDataCalls());
     }
 
-    public function testExecuteRetriesOnErrorException(): void
+    public function testExecuteDoesNotRetryAnInvalidRequest(): void
     {
         $product = $this->createProductMock(
             ['name' => 'Widget', 'store_id' => 1],
@@ -472,18 +473,13 @@ class EnricherTest extends TestCase
         $this->config->method('isCacheEnabled')->willReturn(false);
         $this->config->method('getSystemPrompt')->willReturn('system');
 
-        $errorException = (new \ReflectionClass(ErrorException::class))->newInstanceWithoutConstructor();
-
-        $this->aiClient->expects($this->exactly(2))
+        $errorException = new ErrorException(['message' => 'Invalid model'], new Response(400));
+        $this->aiClient->expects(self::once())
             ->method('generate')
-            ->willReturnOnConsecutiveCalls(
-                $this->throwException($errorException),
-                'AI text'
-            );
+            ->willThrowException($errorException);
 
+        $this->expectExceptionObject($errorException);
         $this->enricher->execute($product);
-
-        $this->assertContains(['key' => 'description', 'value' => 'AI text'], $this->getProductSetDataCalls());
     }
 
     // --- getAttributes ---
