@@ -14,7 +14,7 @@ use MageOS\CatalogDataAI\Model\Config;
  * Copies the product prompts customised in 1.0 into Attribute Prompts.
  *
  * 1.0 had one setting per attribute (catalog_ai/product/<attribute>) and read it at the default scope only.
- * 2.0 reads catalog_ai/product/attribute_prompts instead, so without this patch those prompts are ignored.
+ * The dynamic rows may already be saved at the 2.0 path, before the move to AI Integration.
  */
 class MigrateProductPrompts implements DataPatchInterface
 {
@@ -53,8 +53,12 @@ class MigrateProductPrompts implements DataPatchInterface
             return $this;
         }
 
-        // A string is a saved Attribute Prompts value, which wins over the 1.0 settings. Otherwise
-        // these are the default rows from config.xml.
+        // A saved 2.0 value must win over the 1.0 fields even before the path migration runs.
+        if (is_string($this->scopeConfig->getValue('catalog_ai/product/attribute_prompts'))) {
+            return $this;
+        }
+
+        // A string is a saved value. Otherwise these are the default rows from config.xml.
         $rows = $this->scopeConfig->getValue(
             Config::XML_PATH_PRODUCT_ATTRIBUTE_PROMPTS,
             ScopeConfigInterface::SCOPE_TYPE_DEFAULT

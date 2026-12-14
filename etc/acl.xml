@@ -11,7 +11,8 @@
                 <resource id="Magento_Backend::stores">
                     <resource id="Magento_Backend::stores_settings">
                         <resource id="Magento_Config::config">
-                            <resource id="Magento_Catalog::config_catalog_ai" title="AI Data Enrichment Section" translate="title" />
+                            <resource id="Magento_Backend::ai_integration" title="AI Integration Section"
+                                      translate="title" sortOrder="150"/>
                         </resource>
                     </resource>
                 </resource>

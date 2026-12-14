@@ -52,6 +52,22 @@ composer require mage-os/module-catalog-data-ai
 php bin/magento setup:upgrade
 ```
 
+### Moving to Services → AI Integration
+
+Run `bin/magento setup:upgrade` to move saved settings from `catalog_ai/…` to
+`ai_integration/catalog_ai/…`. Each default, website and store view keeps its own overrides. If both
+paths have a saved value at the same scope, the new path wins. The migration leaves inherited values
+inherited and preserves encrypted keys and saved prompt rows.
+
+- Update paths in deployment scripts, environment variables and locked settings in `app/etc/env.php`
+  or `app/etc/config.php`. The patch only moves database rows. For example, the model now lives at
+  `ai_integration/catalog_ai/settings/openai_model`.
+- Review restricted Admin roles under **System → Permissions → User Roles**. The **AI Integration
+  Section** permission (`Magento_Backend::ai_integration`) grants access to all groups in this section,
+  including any installed translation or shopping assistant settings. The old catalog permission does
+  not grant access automatically.
+- Deploy the updated Admin static assets and clear the Magento cache.
+
 ### Upgrading from 1.0
 
 The package is now called `mage-os/module-catalog-data-ai` (it was `mageos/module-catalog-data-ai`):
@@ -67,14 +83,14 @@ php bin/magento setup:upgrade
 - Prompts you changed under **Product Fields Auto-Generation** move into the new **Attribute Prompts** table, and a
   prompt you emptied stays off. Attributes you left at their default get the 2.0 default prompts, which now also
   cover the meta title, meta keywords and meta description.
-- The OpenAI API key, which 1.0 saved in plain text, is encrypted. A key kept in `app/etc/env.php` is not rewritten:
-  set it again with `bin/magento config:set --lock-env catalog_ai/settings/openai_key <key>`.
+- The upgrade encrypts a 1.0 OpenAI API key stored in the database. For a key managed outside the
+  database, update your deployment to use `ai_integration/catalog_ai/settings/openai_key`.
 
 ## ⚙️ Configuration
 
 ### 1. Basic Setup
 
-Navigate to **Admin Panel → Stores → Configuration → Catalog → AI Data Enrichment**
+Navigate to **Stores → Configuration → Services → AI Integration → AI Data Enrichment**.
 
 #### Essential Settings
 - **Enable Module**: Turn on/off the extension

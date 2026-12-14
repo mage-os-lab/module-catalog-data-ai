@@ -26,8 +26,8 @@ use PHPUnit\Framework\TestCase;
 #[DataFixture(ProductFixture::class, as: 'red')]
 class ProductReviewTest extends TestCase
 {
-    #[Config('catalog_ai/settings/enrichment_cache', '1')]
-    #[Config('catalog_ai/settings/approval_workflow', '1')]
+    #[Config('ai_integration/catalog_ai/settings/enrichment_cache', '1')]
+    #[Config('ai_integration/catalog_ai/settings/approval_workflow', '1')]
     public function testDefaultMetadataReferencesTheBatchAndPendingReviewsAreReused(): void
     {
         $client = $this->createMock(BatchAiClientInterface::class);
@@ -50,8 +50,8 @@ class ProductReviewTest extends TestCase
         self::assertNull($mug->getData('meta_description'));
     }
 
-    #[Config('catalog_ai/settings/enrichment_cache', '1')]
-    #[Config('catalog_ai/settings/approval_workflow', '0')]
+    #[Config('ai_integration/catalog_ai/settings/enrichment_cache', '1')]
+    #[Config('ai_integration/catalog_ai/settings/approval_workflow', '0')]
     public function testSameNameWithDifferentProductContextCannotReuseAnotherSkusBatch(): void
     {
         $client = $this->createMock(BatchAiClientInterface::class);
@@ -75,8 +75,8 @@ class ProductReviewTest extends TestCase
         self::assertNotSame($this->getReview($blue)->getPromptHash(), $this->getReview($red)->getPromptHash());
     }
 
-    #[Config('catalog_ai/settings/enrichment_cache', '1')]
-    #[Config('catalog_ai/settings/approval_workflow', '1')]
+    #[Config('ai_integration/catalog_ai/settings/enrichment_cache', '1')]
+    #[Config('ai_integration/catalog_ai/settings/approval_workflow', '1')]
     public function testIdenticalPromptsShareOnlyTheGeneratedValue(): void
     {
         $om = Bootstrap::getObjectManager();

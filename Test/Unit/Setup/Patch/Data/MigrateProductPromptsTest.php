@@ -178,6 +178,17 @@ class MigrateProductPromptsTest extends TestCase
         $this->patch->apply();
     }
 
+    public function testSavedRowsAtTheOldPathTakePrecedenceOnUpgrade(): void
+    {
+        $this->givenConfig([
+            'catalog_ai/product/description' => 'Legacy description',
+            'catalog_ai/product/attribute_prompts' => '[]',
+        ]);
+        $this->configWriter->expects($this->never())->method('save');
+
+        $this->patch->apply();
+    }
+
     public function testWithoutDefaultRowsOnlyThe10PromptsAreWritten(): void
     {
         $this->givenConfig(

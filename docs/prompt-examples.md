@@ -1,6 +1,6 @@
 # Product prompt examples
 
-In **Stores → Configuration → Catalog → AI Data Enrichment → Product Fields Auto-Generation**,
+In **Stores → Configuration → Services → AI Integration → AI Data Enrichment → Product Fields Auto-Generation**,
 select the target attribute and paste the prompt into its row. Edit it to match your catalog.
 
 These examples use the same sample product. Each example stands alone. The outputs illustrate
