@@ -6,8 +6,10 @@ namespace MageOS\CatalogDataAI\Controller\Adminhtml\Product;
 
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
+use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Ui\Component\MassAction\Filter;
@@ -34,8 +36,9 @@ class MassExtract extends Action implements HttpPostActionInterface
 
         if ($this->config->isEnabled()) {
             $storeId = (int)$this->storeManager->getStore()->getId();
+            /** @var Product $product */
             foreach ($collection->getItems() as $product) {
-                $this->publisher->execute($product->getId(), false, $storeId);
+                $this->publisher->extract($product->getId(), $storeId);
                 $scheduled++;
             }
             $this->messageManager->addSuccessMessage(
@@ -47,6 +50,8 @@ class MassExtract extends Action implements HttpPostActionInterface
             );
         }
 
-        return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath('catalog/*/index');
+        /** @var Redirect $redirect */
+        $redirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
+        return $redirect->setPath('catalog/*/index');
     }
 }
