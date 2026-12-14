@@ -6,40 +6,30 @@ namespace MageOS\CatalogDataAI\Model\Product;
 
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
 use Magento\Catalog\Model\Product;
-use MageOS\CatalogDataAI\Model\Config;
-use MageOS\CatalogDataAI\Model\EnrichmentLog;
+use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Model\ExtractionRule;
+use MageOS\CatalogDataAI\Model\OpenAiClient;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule\CollectionFactory;
-use OpenAI\Client;
-use OpenAI\Factory;
 use Psr\Log\LoggerInterface;
 
 class AttributeExtractor
 {
-    private Client $client;
-
+    /**
+     * @param OpenAiClient $aiClient
+     * @param CollectionFactory $ruleCollectionFactory
+     * @param EnrichmentRecorder $enrichmentRecorder
+     * @param ProductAttributeRepositoryInterface $attributeRepository
+     * @param Enricher $enricher
+     * @param LoggerInterface $logger
+     */
     public function __construct(
-        private readonly Factory $clientFactory,
-        private readonly Config $config,
+        private readonly OpenAiClient $aiClient,
         private readonly CollectionFactory $ruleCollectionFactory,
-        private readonly EnrichmentLogger $enrichmentLogger,
+        private readonly EnrichmentRecorder $enrichmentRecorder,
         private readonly ProductAttributeRepositoryInterface $attributeRepository,
         private readonly Enricher $enricher,
         private readonly LoggerInterface $logger
     ) {
-    }
-
-    private function getClient(): Client
-    {
-        if (!isset($this->client)) {
-            $this->client = $this->clientFactory
-                ->withOrganization($this->config->getOrganizationId())
-                ->withApiKey($this->config->getApiKey())
-                ->withProject($this->config->getProjectId())
-                ->make();
-        }
-
-        return $this->client;
     }
 
     public function execute(Product $product): void
@@ -76,25 +66,25 @@ class AttributeExtractor
             return;
         }
 
-        $resolvedPrompt = $this->enricher->parsePrompt($rule->getExtractionPrompt(), $product);
-        $promptHash = hash('sha256', $resolvedPrompt . $sourceData);
+        $prompt = $this->enricher->parsePrompt($rule->getExtractionPrompt(), $product)
+            . "\n\nSource data:\n" . $sourceData;
+        $productId = (int)$product->getId();
         $storeId = (int)$product->getStoreId();
         $targetAttribute = $rule->getTargetAttribute();
-        $originalContent = (string)$product->getData($targetAttribute);
+        $mapping = $rule->getValueMapping();
 
-        // Check cache
-        $cached = $this->enrichmentLogger->findByPromptHash($promptHash, $targetAttribute, $storeId);
-        if ($cached !== null) {
-            $extractedValue = $cached;
-        } else {
-            $extractedValue = $this->callOpenAI($resolvedPrompt, $sourceData);
-            if ($extractedValue === null) {
-                return;
-            }
+        // The review row belongs to one product and already contains the mapped value.
+        $promptHash = hash('sha256', json_encode([$productId, $prompt, $mapping], JSON_THROW_ON_ERROR));
+        if ($this->enrichmentRecorder->findByHash($promptHash, $targetAttribute, $storeId) !== null) {
+            return;
         }
 
-        // Map and validate
-        $finalValue = $this->mapAndValidate($extractedValue, $targetAttribute, $rule->getValueMapping());
+        $extractedValue = $this->aiClient->extract($prompt);
+        if ($extractedValue === null) {
+            return;
+        }
+
+        $finalValue = $this->mapAndValidate($extractedValue, $targetAttribute, $mapping);
         if ($finalValue === null) {
             $this->logger->warning(sprintf(
                 'Extraction validation failed for product %d, attribute %s: AI returned "%s"',
@@ -105,15 +95,14 @@ class AttributeExtractor
             return;
         }
 
-        // Always pending_review for extractions
-        $this->enrichmentLogger->log(
-            (int)$product->getId(),
-            $targetAttribute,
+        $this->enrichmentRecorder->recordWithStatus(
+            $productId,
             $storeId,
-            (string)$finalValue,
-            $originalContent,
+            $targetAttribute,
             $promptHash,
-            EnrichmentLog::STATUS_PENDING_REVIEW
+            $prompt,
+            $finalValue,
+            EnrichmentInterface::STATUS_PENDING
         );
     }
 
@@ -127,37 +116,6 @@ class AttributeExtractor
             }
         }
         return implode("\n", $parts);
-    }
-
-    private function callOpenAI(string $prompt, string $sourceData): ?string
-    {
-        $response = $this->getClient()->chat()->create([
-            'model' => $this->config->getApiModel(),
-            'temperature' => 0,
-            'max_completion_tokens' => 256,
-            'response_format' => ['type' => 'json_object'],
-            'messages' => [
-                [
-                    'role' => 'developer',
-                    'content' => 'You are a data extraction assistant. Extract the requested value and return ONLY a JSON object with a "value" key. Example: {"value": "extracted data"}',
-                ],
-                [
-                    'role' => 'user',
-                    'content' => $prompt . "\n\nSource data:\n" . $sourceData,
-                ],
-            ],
-        ]);
-
-        if (!$result = $response->choices[0]) {
-            return null;
-        }
-
-        $content = $result->message?->content ?? '';
-        $decoded = json_decode($content, true);
-
-        $this->enricher->backoff($response->meta());
-
-        return isset($decoded['value']) ? (string)$decoded['value'] : null;
     }
 
     private function mapAndValidate(string $value, string $targetAttributeCode, array $valueMapping): ?string
@@ -176,10 +134,10 @@ class AttributeExtractor
                 if (!empty($valueMapping)) {
                     return self::resolveMappedValue($value, $valueMapping);
                 }
-                $options = $attribute->getSource()->getAllOptions(false);
-                foreach ($options as $option) {
-                    if (strcasecmp((string)$option['label'], $value) === 0) {
-                        return (string)$option['value'];
+                foreach ($attribute->getOptions() ?? [] as $option) {
+                    $optionId = (string)$option->getValue();
+                    if ($optionId !== '' && strcasecmp((string)$option->getLabel(), $value) === 0) {
+                        return $optionId;
                     }
                 }
                 return null;
