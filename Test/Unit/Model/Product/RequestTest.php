@@ -11,7 +11,7 @@ namespace MageOS\CatalogDataAI\Test\Unit\Model\Product;
 use MageOS\CatalogDataAI\Model\Product\Request;
 use PHPUnit\Framework\TestCase;
 
-final class RequestTest extends TestCase
+class RequestTest extends TestCase
 {
     public function testGetIdReturnsConstructorValue(): void
     {
