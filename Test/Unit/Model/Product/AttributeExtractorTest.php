@@ -87,9 +87,24 @@ class AttributeExtractorTest extends TestCase
 
     public function test_resolve_mapped_value_case_insensitive(): void
     {
-        $mapping = ['Red' => '42', 'Blue' => '43'];
+        $mapping = ['Crimson Red' => '41', 'Red' => '42', 'Blue' => '43'];
         $result = AttributeExtractor::resolveMappedValue('red', $mapping);
         $this->assertEquals('42', $result);
+    }
+
+    public function testBlankResponsesDoNotSelectAnOption(): void
+    {
+        $mapping = ['Red' => '42', 'Blue' => '43'];
+        self::assertNull(AttributeExtractor::resolveMappedValue('', $mapping));
+        self::assertNull(AttributeExtractor::resolveMappedValue(" \t\n", $mapping));
+    }
+
+    public function testNumericLabelsSupportExactAndPartialMatches(): void
+    {
+        $mapping = ['320' => '41', '32' => '42', '0' => '43'];
+        self::assertSame('42', AttributeExtractor::resolveMappedValue('32', $mapping));
+        self::assertSame('43', AttributeExtractor::resolveMappedValue(' 0 ', $mapping));
+        self::assertSame('41', AttributeExtractor::resolveMappedValue('20', $mapping));
     }
 
     public function test_resolve_mapped_value_fuzzy_match(): void

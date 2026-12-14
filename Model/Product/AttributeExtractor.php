@@ -167,17 +167,21 @@ class AttributeExtractor
 
     public static function resolveMappedValue(string $aiOutput, array $mapping): ?string
     {
+        $aiOutput = trim($aiOutput);
+        if ($aiOutput === '') {
+            return null;
+        }
+
         // Exact match (case-insensitive)
         foreach ($mapping as $label => $optionId) {
-            if (strcasecmp($label, $aiOutput) === 0) {
+            if (strcasecmp((string)$label, $aiOutput) === 0) {
                 return (string)$optionId;
             }
         }
 
         // Fuzzy: AI output is a substring of a mapping key (case-insensitive)
-        $lowerOutput = strtolower($aiOutput);
         foreach ($mapping as $label => $optionId) {
-            if (str_contains(strtolower($label), $lowerOutput)) {
+            if (stripos((string)$label, $aiOutput) !== false) {
                 return (string)$optionId;
             }
         }
