@@ -19,7 +19,7 @@ class Request implements RequestInterface
     public function __construct(
         private readonly int $id,
         private readonly bool $overwrite,
-        private readonly int $storeId = 0
+        private int $storeId = 0
     ) {
     }
 
@@ -45,5 +45,16 @@ class Request implements RequestInterface
     public function getStoreId(): int
     {
         return $this->storeId;
+    }
+
+    /**
+     * Magento hydrates the queue's store_id field through a setter after construction.
+     *
+     * @param int $storeId
+     * @return void
+     */
+    public function setStoreId(int $storeId): void
+    {
+        $this->storeId = $storeId;
     }
 }
