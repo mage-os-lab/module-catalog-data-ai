@@ -11,6 +11,11 @@ use MageOS\CatalogDataAI\Api\RequestInterface;
  */
 class Request implements RequestInterface
 {
+    /**
+     * @param int $id
+     * @param bool $overwrite
+     * @param int $storeId
+     */
     public function __construct(
         private readonly int $id,
         private readonly bool $overwrite,
@@ -18,16 +23,25 @@ class Request implements RequestInterface
     ) {
     }
 
+    /**
+     * @inheritDoc
+     */
     public function getId(): int
     {
         return $this->id;
     }
 
+    /**
+     * @inheritDoc
+     */
     public function getOverwrite(): bool
     {
         return $this->overwrite;
     }
 
+    /**
+     * @inheritDoc
+     */
     public function getStoreId(): int
     {
         return $this->storeId;
