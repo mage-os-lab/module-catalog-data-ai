@@ -86,15 +86,37 @@ class EnricherTest extends TestCase
 
     public function testEnrichAttributeSkipsExistingValueWithoutOverwrite(): void
     {
-        $product = $this->createProductMock([
-            'description' => 'Existing description',
-            'mageos_catalogai_overwrite' => false,
-        ]);
-
         $this->promptResolver->expects($this->never())->method('resolve');
-        $this->hashGenerator->expects($this->never())->method('generate');
+        $this->enrichmentRecorder->expects(self::never())->method('findReview');
+        $this->enrichmentRecorder->expects(self::never())->method('findByHash');
+        $this->aiClient->expects(self::never())->method('generate');
 
-        $this->enricher->enrichAttribute($product, 'description');
+        foreach (['Existing title', '0', 0] as $title) {
+            $product = $this->createProductMock(['meta_title' => $title], id: 42);
+            $product->expects(self::never())->method('setData');
+            $this->enricher->enrichAttribute($product, 'meta_title');
+        }
+    }
+
+    public function testEmptyValuesAndExplicitOverwriteCanUseAnApprovedReview(): void
+    {
+        $this->promptResolver->method('resolve')->willReturn('Write a title');
+        $this->config->method('isCacheEnabled')->willReturn(true);
+        $review = $this->createStub(EnrichmentInterface::class);
+        $review->method('getProductId')->willReturn(42);
+        $review->method('getStatus')->willReturn(EnrichmentInterface::STATUS_APPROVED);
+        $review->method('getGeneratedValue')->willReturn('New title');
+        $this->enrichmentRecorder->expects(self::exactly(3))->method('findReview')->willReturn($review);
+        $this->aiClient->expects(self::never())->method('generate');
+
+        foreach ([[null, false], ['', false], ['0', true]] as [$title, $overwrite]) {
+            $product = $this->createProductMock([
+                'meta_title' => $title,
+                'mageos_catalogai_overwrite' => $overwrite,
+            ], id: 42);
+            $product->expects(self::once())->method('setData')->with('meta_title', 'New title');
+            $this->enricher->enrichAttribute($product, 'meta_title');
+        }
     }
 
     public function testEnrichAttributeSkipsWhenNoPromptConfigured(): void

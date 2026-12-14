@@ -45,7 +45,8 @@ class Enricher
 
     public function enrichAttribute(Product $product, string $attributeCode): void
     {
-        if (!$product->getData('mageos_catalogai_overwrite') && $product->getData($attributeCode)) {
+        $currentValue = $product->getData($attributeCode);
+        if (!$product->getData('mageos_catalogai_overwrite') && $currentValue !== null && $currentValue !== '') {
             return;
         }
 
