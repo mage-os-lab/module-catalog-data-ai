@@ -35,8 +35,8 @@ class Save extends Action implements HttpPostActionInterface
         }
 
         $ruleId = (int)($data['rule_id'] ?? 0);
-        // A blank form ID would make the resource update a nonexistent row.
-        unset($data['rule_id']);
+        // A blank ID prevents inserts. A stale serialized tree would overwrite the submitted conditions.
+        unset($data['rule_id'], $data['conditions_serialized']);
         $rule = $this->ruleFactory->create();
 
         if ($ruleId) {

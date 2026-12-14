@@ -1,0 +1,22 @@
+<div class="admin__field">
+    <label class="admin__field-label" for="catalogai-preview-sku">
+        <span translate="'Preview for SKU'"></span>
+    </label>
+    <div class="admin__field-control">
+        <div class="catalogai-preview-controls">
+            <input id="catalogai-preview-sku" class="admin__control-text" type="text"
+                   data-bind="textInput: sku">
+            <button type="button" class="action-secondary" data-bind="click: preview, disable: loading">
+                <span translate="'Preview Prompt'"></span>
+            </button>
+        </div>
+        <div class="admin__field-note" translate="'Uses the current template without saving or calling the AI provider.'"></div>
+        <div aria-live="polite">
+            <div class="admin__field-error" data-bind="visible: error, text: error"></div>
+            <div class="catalogai-preview-result" data-bind="visible: result() !== null">
+                <strong translate="'Resolved Prompt'"></strong>
+                <div data-bind="text: result"></div>
+            </div>
+        </div>
+    </div>
+</div>
