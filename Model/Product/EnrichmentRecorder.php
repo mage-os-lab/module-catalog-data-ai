@@ -12,6 +12,7 @@ use MageOS\CatalogDataAI\Api\Data\EnrichmentInterface;
 use MageOS\CatalogDataAI\Api\Data\EnrichmentInterfaceFactory;
 use MageOS\CatalogDataAI\Api\EnrichmentRepositoryInterface;
 use MageOS\CatalogDataAI\Model\Config;
+use MageOS\CatalogDataAI\Model\ResourceModel\Enrichment\CollectionFactory;
 
 class EnrichmentRecorder
 {
@@ -19,16 +20,18 @@ class EnrichmentRecorder
      * @param EnrichmentRepositoryInterface $enrichmentRepository
      * @param EnrichmentInterfaceFactory $enrichmentFactory
      * @param Config $config
+     * @param CollectionFactory $collectionFactory
      */
     public function __construct(
         private readonly EnrichmentRepositoryInterface $enrichmentRepository,
         private readonly EnrichmentInterfaceFactory $enrichmentFactory,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly CollectionFactory $collectionFactory
     ) {
     }
 
     /**
-     * Find the recorded result for this attribute and store.
+     * Find a reusable generation for this attribute and store, regardless of product.
      *
      * @param string $hash
      * @param string $attributeCode
@@ -38,6 +41,24 @@ class EnrichmentRecorder
     public function findByHash(string $hash, string $attributeCode, int $storeId): ?EnrichmentInterface
     {
         return $this->enrichmentRepository->getByHash($hash, $attributeCode, $storeId);
+    }
+
+    /**
+     * Find this product's review, including any edit or denial.
+     *
+     * @param int $productId
+     * @param string $hash
+     * @param string $attributeCode
+     * @param int $storeId
+     * @return EnrichmentInterface|null
+     */
+    public function findReview(
+        int $productId,
+        string $hash,
+        string $attributeCode,
+        int $storeId
+    ): ?EnrichmentInterface {
+        return $this->collectionFactory->create()->findReview($productId, $hash, $attributeCode, $storeId);
     }
 
     /**

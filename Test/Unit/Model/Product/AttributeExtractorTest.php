@@ -15,6 +15,7 @@ use MageOS\CatalogDataAI\Model\OpenAiClient;
 use MageOS\CatalogDataAI\Model\Product\AttributeExtractor;
 use MageOS\CatalogDataAI\Model\Product\Enricher;
 use MageOS\CatalogDataAI\Model\Product\EnrichmentRecorder;
+use MageOS\CatalogDataAI\Model\ResourceModel\Enrichment\CollectionFactory as ReviewCollectionFactory;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule\Collection;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule\CollectionFactory;
 use MageOS\CatalogDataAI\Test\Unit\Trait\ProductMockTrait;
@@ -68,7 +69,7 @@ class AttributeExtractorTest extends TestCase
         $extractor = new AttributeExtractor(
             $client,
             $collections,
-            new EnrichmentRecorder($repository, $records, $config),
+            new EnrichmentRecorder($repository, $records, $config, $this->createStub(ReviewCollectionFactory::class)),
             $attributes,
             $enricher,
             new NullLogger()

@@ -124,7 +124,7 @@ For better performance with high-volume stores:
 
 Under **Settings**, two options control the review workflow:
 
-- **Enrichment Cache**: When enabled, every generation is logged to `mageos_catalogai_product_enrichment` and keyed by a SHA-256 hash of the prompt + system prompt + attribute + store. Subsequent calls with identical input reuse the cached result instead of calling the API.
+- **Enrichment Cache**: Products with identical prompts, system prompts, attributes and store views can reuse the raw AI response. Each product has its own record in `mageos_catalogai_product_enrichment`. Approvals, edits and denials apply only to that product.
 - **Approval Workflow**: Depends on the cache being enabled. Choose between `auto-approve` (apply immediately) and `require-approval` (hold generated values until an admin reviews them in **Catalog → AI Enrichment Review**).
 
 In `require-approval` mode, new enrichments are recorded with `pending` status and are not written to products until an admin approves them from the review grid.

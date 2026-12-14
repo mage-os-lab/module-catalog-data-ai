@@ -11,6 +11,7 @@ namespace MageOS\CatalogDataAI\Model;
 use Magento\Framework\Api\SearchCriteria\CollectionProcessorInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\DB\Adapter\DuplicateException;
+use Magento\Framework\Exception\AlreadyExistsException;
 use Magento\Framework\Exception\CouldNotDeleteException;
 use Magento\Framework\Exception\CouldNotSaveException;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -48,14 +49,17 @@ class EnrichmentRepository implements EnrichmentRepositoryInterface
     {
         try {
             $this->resource->save($enrichment);
-        } catch (DuplicateException $e) {
-            $existing = $this->getByHash(
-                $enrichment->getPromptHash(),
-                $enrichment->getAttributeCode(),
-                $enrichment->getStoreId()
-            );
-            if ($existing !== null) {
-                return $existing;
+        } catch (AlreadyExistsException | DuplicateException $e) {
+            if ($enrichment->getEntityId() === null) {
+                $existing = $this->collectionFactory->create()->findReview(
+                    $enrichment->getProductId(),
+                    $enrichment->getPromptHash(),
+                    $enrichment->getAttributeCode(),
+                    $enrichment->getStoreId()
+                );
+                if ($existing !== null) {
+                    return $existing;
+                }
             }
             throw new CouldNotSaveException(__('Could not save enrichment: %1', $e->getMessage()), $e);
         } catch (\Exception $e) {
@@ -96,6 +100,7 @@ class EnrichmentRepository implements EnrichmentRepositoryInterface
             ->addFieldToFilter('store_id', $storeId)
             ->setPageSize(1);
 
+        /** @var Enrichment $item */
         $item = $collection->getFirstItem();
 
         return $item->getEntityId() !== null ? $item : null;

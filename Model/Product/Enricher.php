@@ -57,61 +57,75 @@ class Enricher
         $parsedPrompt = $this->parsePrompt($prompt, $product);
         $storeId = (int) $product->getStoreId();
 
-        if ($this->config->isCacheEnabled()) {
-            $hash = $this->hashGenerator->generate(
-                $parsedPrompt,
-                (string) $this->config->getSystemPrompt($storeId),
-                $attributeCode,
-                $storeId
-            );
-
-            $existing = $this->enrichmentRecorder->findByHash($hash, $attributeCode, $storeId);
-            if ($existing !== null) {
-                $status = $existing->getStatus();
-                if ($status === EnrichmentInterface::STATUS_APPROVED || $status === EnrichmentInterface::STATUS_APPLIED) {
-                    $value = $existing->getAppliedValue() ?? $existing->getGeneratedValue();
-                    $product->setData($attributeCode, $value);
-                }
-                return;
-            }
-
-            $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt($storeId), $parsedPrompt);
-            if ($generatedValue === null) {
-                return;
-            }
-
-            $productId = (int) $product->getId();
-            if ($productId > 0) {
-                $this->enrichmentRecorder->record(
-                    $productId,
-                    $storeId,
-                    $attributeCode,
-                    $hash,
-                    $parsedPrompt,
-                    $generatedValue
-                );
-            } else {
-                $product->setData('mageos_catalogai_deferred_enrichments', array_merge(
-                    $product->getData('mageos_catalogai_deferred_enrichments') ?? [],
-                    [[
-                        'attribute_code' => $attributeCode,
-                        'prompt_hash' => $hash,
-                        'parsed_prompt' => $parsedPrompt,
-                        'generated_value' => $generatedValue,
-                        'store_id' => $storeId,
-                    ]]
-                ));
-            }
-
-            if (!$this->config->isApprovalRequired()) {
+        $systemPrompt = $this->config->getSystemPrompt($storeId);
+        if (!$this->config->isCacheEnabled()) {
+            $generatedValue = $this->aiClient->generate($systemPrompt, $parsedPrompt);
+            if ($generatedValue !== null) {
                 $product->setData($attributeCode, $generatedValue);
             }
             return;
         }
 
-        $generatedValue = $this->aiClient->generate((string) $this->config->getSystemPrompt($storeId), $parsedPrompt);
-        if ($generatedValue !== null) {
+        $hash = $this->hashGenerator->generate($parsedPrompt, $systemPrompt, $attributeCode, $storeId);
+        $productId = (int)$product->getId();
+        if ($productId > 0) {
+            $review = $this->enrichmentRecorder->findReview($productId, $hash, $attributeCode, $storeId);
+            if ($review !== null) {
+                $this->applyReview($product, $attributeCode, $review);
+                return;
+            }
+        }
+
+        // Identical inputs can share the raw response. Each product needs its own decision.
+        $generatedValue = $this->enrichmentRecorder->findByHash($hash, $attributeCode, $storeId)?->getGeneratedValue()
+            ?? $this->aiClient->generate($systemPrompt, $parsedPrompt);
+        if ($generatedValue === null) {
+            return;
+        }
+
+        if ($productId > 0) {
+            $review = $this->enrichmentRecorder->record(
+                $productId,
+                $storeId,
+                $attributeCode,
+                $hash,
+                $parsedPrompt,
+                $generatedValue
+            );
+            $this->applyReview($product, $attributeCode, $review);
+            return;
+        }
+
+        $deferred = $product->getData('mageos_catalogai_deferred_enrichments') ?? [];
+        $deferred[] = [
+            'attribute_code' => $attributeCode,
+            'prompt_hash' => $hash,
+            'parsed_prompt' => $parsedPrompt,
+            'generated_value' => $generatedValue,
+            'store_id' => $storeId,
+        ];
+        $product->setData('mageos_catalogai_deferred_enrichments', $deferred);
+        if (!$this->config->isApprovalRequired()) {
             $product->setData($attributeCode, $generatedValue);
+        }
+    }
+
+    /**
+     * Respect the persisted decision, including one made by a concurrent worker.
+     *
+     * @param Product $product
+     * @param string $attributeCode
+     * @param EnrichmentInterface $review
+     * @return void
+     */
+    private function applyReview(Product $product, string $attributeCode, EnrichmentInterface $review): void
+    {
+        if ($review->getProductId() !== (int)$product->getId()) {
+            return;
+        }
+        $status = $review->getStatus();
+        if ($status === EnrichmentInterface::STATUS_APPROVED || $status === EnrichmentInterface::STATUS_APPLIED) {
+            $product->setData($attributeCode, $review->getAppliedValue() ?? $review->getGeneratedValue());
         }
     }
 

@@ -13,6 +13,7 @@ use MageOS\CatalogDataAI\Api\Data\EnrichmentInterfaceFactory;
 use MageOS\CatalogDataAI\Api\EnrichmentRepositoryInterface;
 use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Model\Product\EnrichmentRecorder;
+use MageOS\CatalogDataAI\Model\ResourceModel\Enrichment\CollectionFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +33,8 @@ class EnrichmentRecorderTest extends TestCase
         $this->enrichmentRecorder = new EnrichmentRecorder(
             $this->enrichmentRepository,
             $this->enrichmentFactory,
-            $this->config
+            $this->config,
+            $this->createStub(CollectionFactory::class)
         );
     }
 
