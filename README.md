@@ -232,7 +232,7 @@ Create a compelling product description for {{name}}:
 - Ensure API key has appropriate permissions
 
 **Rate Limiting**
-- The extension includes automatic backoff mechanisms
+- Text generation and extraction retry a transient HTTP error once. A retry delay over two seconds returns the error immediately so the worker or product save does not stall.
 - Consider using async processing for bulk operations
 - Monitor your OpenAI usage dashboard
 
