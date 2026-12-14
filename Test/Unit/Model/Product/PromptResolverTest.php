@@ -12,7 +12,7 @@ use MageOS\CatalogDataAI\Model\ResourceModel\PromptRule\Collection;
 use MageOS\CatalogDataAI\Model\ResourceModel\PromptRule\CollectionFactory;
 use PHPUnit\Framework\TestCase;
 
-final class PromptResolverTest extends TestCase
+class PromptResolverTest extends TestCase
 {
     public function test_returns_highest_priority_matching_rule_prompt(): void
     {
