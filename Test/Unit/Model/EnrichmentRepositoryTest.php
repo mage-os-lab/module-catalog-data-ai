@@ -95,23 +95,10 @@ class EnrichmentRepositoryTest extends TestCase
             ->method('create')
             ->willReturn($collection);
 
-        $collection->expects($this->exactly(3))
-            ->method('addFieldToFilter')
-            ->willReturnCallback(function ($field, $value) use ($collection) {
-                return $collection;
-            });
-
+        $enrichment->method('getProductId')->willReturn(17);
         $collection->expects($this->once())
-            ->method('setPageSize')
-            ->with(1)
-            ->willReturnSelf();
-
-        $existingEnrichment->expects($this->once())
-            ->method('getEntityId')
-            ->willReturn(42);
-
-        $collection->expects($this->once())
-            ->method('getFirstItem')
+            ->method('findReview')
+            ->with(17, 'hash123', 'description', 1)
             ->willReturn($existingEnrichment);
 
         $result = $this->repository->save($enrichment);
@@ -125,7 +112,6 @@ class EnrichmentRepositoryTest extends TestCase
     public function testSaveDuplicateExceptionWithNoExisting(): void
     {
         $enrichment = $this->createMock(Enrichment::class);
-        $emptyItem = $this->createMock(Enrichment::class);
         $collection = $this->createMock(Collection::class);
 
         $enrichment->expects($this->once())
@@ -147,24 +133,11 @@ class EnrichmentRepositoryTest extends TestCase
             ->method('create')
             ->willReturn($collection);
 
-        $collection->expects($this->exactly(3))
-            ->method('addFieldToFilter')
-            ->willReturnCallback(function ($field, $value) use ($collection) {
-                return $collection;
-            });
-
+        $enrichment->method('getProductId')->willReturn(17);
         $collection->expects($this->once())
-            ->method('setPageSize')
-            ->with(1)
-            ->willReturnSelf();
-
-        $emptyItem->expects($this->once())
-            ->method('getEntityId')
+            ->method('findReview')
+            ->with(17, 'hash123', 'description', 1)
             ->willReturn(null);
-
-        $collection->expects($this->once())
-            ->method('getFirstItem')
-            ->willReturn($emptyItem);
 
         $this->expectException(CouldNotSaveException::class);
         $this->expectExceptionMessage('Could not save enrichment:');

@@ -17,7 +17,9 @@
         "constraint": {
             "PRIMARY": true,
             "FK_CATALOGAI_ENRICHMENT_PRODUCT_ID": true,
-            "UNQ_CATALOGAI_ENRICHMENT_HASH_ATTR_STORE": true
+            "UNQ_CATALOGAI_ENRICHMENT_HASH_ATTR_STORE": true,
+            "MAGEOS_CATAI_PRD_ENRICHMENT_PROMPT_HASH_ATTR_CODE_STORE_ID": true,
+            "UNQ_7F8C3DC2B4BFEAF3086D40ABD682BDE0": true
         },
         "index": {
             "IDX_CATALOGAI_ENRICHMENT_PRODUCT_STORE": true,

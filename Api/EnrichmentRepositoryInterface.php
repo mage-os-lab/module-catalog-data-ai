@@ -32,6 +32,8 @@ interface EnrichmentRepositoryInterface
     public function getById(int $id): EnrichmentInterface;
 
     /**
+     * The matching generation may belong to another product. Only its raw output is reusable.
+     *
      * @param string $hash
      * @param string $attributeCode
      * @param int $storeId
