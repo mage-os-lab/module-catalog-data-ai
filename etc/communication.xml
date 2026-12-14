@@ -1,4 +1,9 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Communication/etc/communication.xsd">
-    <topic name="mageos.product.enrich" request="MageOS\CatalogDataAI\Model\Product\Request"/>
+    <topic name="mageos.product.enrich" request="MageOS\CatalogDataAI\Model\Product\Request">
+        <handler name="mageosProductEnrichment" type="MageOS\CatalogDataAI\Model\Product\Consumer" method="execute"/>
+    </topic>
+    <topic name="mageos.product.extract" request="MageOS\CatalogDataAI\Model\Product\Request">
+        <handler name="mageosProductExtraction" type="MageOS\CatalogDataAI\Model\Product\ExtractionConsumer" method="execute"/>
+    </topic>
 </config>

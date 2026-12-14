@@ -147,6 +147,7 @@ For existing products without AI-generated content:
 3. Choose from Actions dropdown:
    - **AI Enrich**: Replace all content (overwrites existing)
    - **AI Enrich (Safe)**: Only fill empty fields
+   - **AI Extract Attributes**: Run matching extraction rules and hold the results for review. The existing `mageosEnrichProductProcessor` worker handles both operations.
 
 ### Reviewing Generated Content
 
