@@ -50,8 +50,9 @@
             </group>
             <group id="product" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Product Fields Auto-Generation</label>
+                <fieldset_css>catalogai-prompt-fields</fieldset_css>
                 <comment>
-                    <![CDATA[Use {{product_attribute_code}} (e.g. {{name}} for product name}) as product attribute data placeholder
+                    <![CDATA[Use {{attribute_code}} to insert product data, for example {{name}} for the product name.
                     <br />
                     To enrich a meta attribute, the corresponding default value (mask) must be removed, see <a href="https://experienceleague.adobe.com/docs/commerce-admin/catalog/products/product-workspace.html#edit-the-placeholder-value">Edit the placeholder value</a>]]>
                 </comment>
@@ -60,7 +61,7 @@
                     <label>Attribute Prompts</label>
                     <frontend_model>MageOS\CatalogDataAI\Block\Adminhtml\Form\Field\AttributePrompts</frontend_model>
                     <backend_model>Magento\Config\Model\Config\Backend\Serialized\ArraySerialized</backend_model>
-                    <comment><![CDATA[Select a product attribute and define the AI prompt. Use {{attribute_code}} as placeholders (e.g. {{name}}).]]></comment>
+                    <comment>Select an attribute and write a prompt or choose a recommendation. Choosing a recommendation replaces only that row’s prompt. You can edit it before saving.</comment>
                 </field>
             </group>
             <group id="advanced" translate="label" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">

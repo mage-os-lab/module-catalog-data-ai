@@ -20,7 +20,7 @@ class AttributeColumn extends Select
 
     public function setInputName($value): self
     {
-        return $this->setName($value);
+        return $this->setData('name', $value);
     }
 
     public function setInputId($value): self
@@ -35,14 +35,16 @@ class AttributeColumn extends Select
 
             $collection = $this->attributeCollectionFactory->create();
             $collection->addFieldToFilter('frontend_input', ['in' => ['text', 'textarea', 'texteditor']]);
-            $collection->addFieldToSelect(['attribute_code', 'frontend_label']);
+            $collection->addFieldToSelect(['attribute_code', 'frontend_label', 'frontend_input']);
             $collection->setOrder('frontend_label', 'ASC');
 
             foreach ($collection as $attribute) {
                 $code = $attribute->getAttributeCode();
                 $label = $attribute->getFrontendLabel();
                 if ($label) {
-                    $this->addOption($code, sprintf('%s (%s)', $label, $code));
+                    $this->addOption($code, sprintf('%s (%s)', $label, $code), [
+                        'data-input-type' => $attribute->getFrontendInput(),
+                    ]);
                 }
             }
         }
