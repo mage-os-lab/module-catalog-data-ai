@@ -7,7 +7,6 @@ namespace MageOS\CatalogDataAI\Setup\Patch\Data;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\Setup\Patch\DataPatchInterface;
-use MageOS\CatalogDataAI\Model\Config;
 
 /**
  * Encrypts an OpenAI API key that 1.0 saved in plain text.
@@ -26,10 +25,11 @@ class EncryptOpenAiApiKey implements DataPatchInterface
     {
         $connection = $this->moduleDataSetup->getConnection();
         $table = $this->moduleDataSetup->getTable('core_config_data');
+        // The 1.0 key still lives at the original path until MigrateAiIntegrationConfig runs.
         $keys = $connection->fetchPairs(
             $connection->select()
                 ->from($table, ['config_id', 'value'])
-                ->where('path = ?', Config::XML_PATH_OPENAI_API_KEY)
+                ->where('path = ?', 'catalog_ai/settings/openai_key')
         );
 
         foreach ($keys as $configId => $key) {

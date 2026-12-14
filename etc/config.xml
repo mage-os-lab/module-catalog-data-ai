@@ -1,47 +1,49 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
     <default>
-        <catalog_ai>
-            <settings>
-                <openai_organization_id />
-                <openai_key backend_model="Magento\Config\Model\Config\Backend\Encrypted" />
-                <openai_project_id />
-                <openai_model>gpt-4o</openai_model>
-                <openai_max_tokens>1000</openai_max_tokens>
-                <enrichment_cache>1</enrichment_cache>
-                <approval_workflow>0</approval_workflow>
-            </settings>
-            <product>
-                <attribute_prompts>
-                    <short_description>
-                        <attribute_code>short_description</attribute_code>
-                        <prompt>Write a short product description for {{name}} that highlights the main reason to buy it. Under 100 words. Plain prose, no headings or bullet lists.</prompt>
-                    </short_description>
-                    <description>
-                        <attribute_code>description</attribute_code>
-                        <prompt>Write a detailed product description for {{name}}. Open with a one-sentence hook. Follow with 4-6 bullet points covering the key features and benefits. Close with a short paragraph on use cases. Under 1000 words.</prompt>
-                    </description>
-                    <meta_title>
-                        <attribute_code>meta_title</attribute_code>
-                        <prompt>Write an SEO meta title for the product {{name}}. Under 60 characters. Include the product name near the start. No quotes, no trailing punctuation.</prompt>
-                    </meta_title>
-                    <meta_keyword>
-                        <attribute_code>meta_keyword</attribute_code>
-                        <prompt>Write 5 to 10 SEO keywords for the product {{name}}, derived from its name and short description: {{short_description}}. Return a single comma-separated list. Lowercase. No duplicates, no hashtags, no trailing punctuation.</prompt>
-                    </meta_keyword>
-                    <meta_description>
-                        <attribute_code>meta_description</attribute_code>
-                        <prompt>Write an SEO meta description for the product {{name}} based on its short description: {{short_description}}. Between 140 and 160 characters. One sentence. Include a clear value proposition. No quotes.</prompt>
-                    </meta_description>
-                </attribute_prompts>
-            </product>
-            <advanced>
-                <system_prompt>Be a content generator, just reply with the content, skip all introductions.</system_prompt>
-                <temperature>0</temperature>
-                <frequency_penalty>0</frequency_penalty>
-                <presence_penalty>0</presence_penalty>
-                <context_value_max_length>500</context_value_max_length>
-            </advanced>
-        </catalog_ai>
+        <ai_integration>
+            <catalog_ai>
+                <settings>
+                    <openai_organization_id />
+                    <openai_key backend_model="Magento\Config\Model\Config\Backend\Encrypted" />
+                    <openai_project_id />
+                    <openai_model>gpt-4o</openai_model>
+                    <openai_max_tokens>1000</openai_max_tokens>
+                    <enrichment_cache>1</enrichment_cache>
+                    <approval_workflow>0</approval_workflow>
+                </settings>
+                <product>
+                    <attribute_prompts>
+                        <short_description>
+                            <attribute_code>short_description</attribute_code>
+                            <prompt>Write a short product description for {{name}} that highlights the main reason to buy it. Under 100 words. Plain prose, no headings or bullet lists.</prompt>
+                        </short_description>
+                        <description>
+                            <attribute_code>description</attribute_code>
+                            <prompt>Write a detailed product description for {{name}}. Open with a one-sentence hook. Follow with 4-6 bullet points covering the key features and benefits. Close with a short paragraph on use cases. Under 1000 words.</prompt>
+                        </description>
+                        <meta_title>
+                            <attribute_code>meta_title</attribute_code>
+                            <prompt>Write an SEO meta title for the product {{name}}. Under 60 characters. Include the product name near the start. No quotes, no trailing punctuation.</prompt>
+                        </meta_title>
+                        <meta_keyword>
+                            <attribute_code>meta_keyword</attribute_code>
+                            <prompt>Write 5 to 10 SEO keywords for the product {{name}}, derived from its name and short description: {{short_description}}. Return a single comma-separated list. Lowercase. No duplicates, no hashtags, no trailing punctuation.</prompt>
+                        </meta_keyword>
+                        <meta_description>
+                            <attribute_code>meta_description</attribute_code>
+                            <prompt>Write an SEO meta description for the product {{name}} based on its short description: {{short_description}}. Between 140 and 160 characters. One sentence. Include a clear value proposition. No quotes.</prompt>
+                        </meta_description>
+                    </attribute_prompts>
+                </product>
+                <advanced>
+                    <system_prompt>Be a content generator, just reply with the content, skip all introductions.</system_prompt>
+                    <temperature>0</temperature>
+                    <frequency_penalty>0</frequency_penalty>
+                    <presence_penalty>0</presence_penalty>
+                    <context_value_max_length>500</context_value_max_length>
+                </advanced>
+            </catalog_ai>
+        </ai_integration>
     </default>
 </config>

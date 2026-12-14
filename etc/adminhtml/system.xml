@@ -1,103 +1,121 @@
 <?xml version="1.0"?>
-<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
     <system>
-        <section id="catalog_ai" translate="label" type="text" sortOrder="45" showInDefault="1" showInWebsite="1" showInStore="1">
-            <class>separator-top</class>
-            <label>AI Data Enrichment</label>
-            <tab>catalog</tab>
-            <resource>Magento_Catalog::config_catalog_ai</resource>
-            <group id="settings" translate="label" sortOrder="10" showInDefault="1">
-                <label>Settings</label>
-                <field id="active" translate="label" type="select" sortOrder="10" showInDefault="1" canRestore="1">
-                    <label>Enabled</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                </field>
-                <field id="async" translate="label" type="select" sortOrder="20" showInDefault="1" canRestore="1">
-                    <label>Asynchronous enrichment</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                </field>
-                <field id="enrichment_cache" translate="label comment" type="select" sortOrder="22" showInDefault="1" canRestore="1">
-                    <label>Enrichment Cache</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment><![CDATA[When enabled, tracks enrichment results by prompt hash to avoid duplicate API calls.]]></comment>
-                </field>
-                <field id="approval_workflow" translate="label comment" type="select" sortOrder="24" showInDefault="1" canRestore="1">
-                    <label>Approval Workflow</label>
-                    <source_model>MageOS\CatalogDataAI\Model\Config\Source\ApprovalMode</source_model>
-                    <comment><![CDATA[Controls whether AI-generated values are applied immediately or held for admin review.]]></comment>
-                    <depends>
-                        <field id="enrichment_cache">1</field>
-                    </depends>
-                </field>
-                <field id="openai_organization_id" translate="label comment" sortOrder="30" showInDefault="1" canRestore="1">
-                    <label>OpenAI Organization ID</label>
-                </field>
-                <field id="openai_key" translate="label comment" type="obscure" sortOrder="40" showInDefault="1" canRestore="1">
-                    <label>OpenAI API key</label>
-                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                </field>
-                <field id="openai_project_id" translate="label" sortOrder="50" showInDefault="1" canRestore="1">
-                    <label>OpenAI Project ID</label>
-                </field>
-                <field id="openai_model" translate="label comment" type="select" sortOrder="60" showInDefault="1" canRestore="1">
-                    <label>OpenAI API Model</label>
-                    <source_model>MageOS\CatalogDataAI\Model\Config\Source\OpenAIModel</source_model>
-                    <comment>Insert api key and organization ID and save to see options. Refer to the documentation to understand which model you should select: https://platform.openai.com/docs/models/overview</comment>
-                </field>
-                <field id="openai_max_tokens" translate="label comment" type="text" sortOrder="70" showInDefault="1" canRestore="1">
-                    <label>OpenAI API Max Tokens</label>
-                </field>
-            </group>
-            <group id="product" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Product Fields Auto-Generation</label>
-                <fieldset_css>catalogai-prompt-fields</fieldset_css>
-                <comment>
-                    <![CDATA[Use {{attribute_code}} to insert product data, for example {{name}} for the product name.
-                    <br />
-                    To enrich a meta attribute, the corresponding default value (mask) must be removed, see <a href="https://experienceleague.adobe.com/docs/commerce-admin/catalog/products/product-workspace.html#edit-the-placeholder-value">Edit the placeholder value</a>]]>
-                </comment>
-                <field id="attribute_prompts" translate="label comment" sortOrder="10"
-                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
-                    <label>Attribute Prompts</label>
-                    <frontend_model>MageOS\CatalogDataAI\Block\Adminhtml\Form\Field\AttributePrompts</frontend_model>
-                    <backend_model>Magento\Config\Model\Config\Backend\Serialized\ArraySerialized</backend_model>
-                    <comment>Select an attribute and write a prompt or choose a recommendation. Choosing a recommendation replaces only that row’s prompt. You can edit it before saving.</comment>
-                </field>
-            </group>
-            <group id="advanced" translate="label" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
-                <label>Advanced Settings</label>
-                <field id="system_prompt" translate="label comment" type="textarea" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
-                    <label>System Prompt</label>
-                </field>
-                <field id="temperature" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
-                    <label>Temperature</label>
-                    <options>
-                        <option label="0.0 (most precise)">0</option>
-                        <option label="0.1">0.1</option>
-                        <option label="0.2">0.2</option>
-                        <option label="0.3">0.3</option>
-                        <option label="0.4">0.4</option>
-                        <option label="0.5 (varied)">0.5</option>
-                        <option label="0.6">0.6</option>
-                        <option label="0.7">0.7</option>
-                        <option label="0.8">0.8</option>
-                        <option label="0.9">0.9</option>
-                        <option label="1.0 (most creative)">1</option>
-                    </options>
-                </field>
-                <field id="frequency_penalty" translate="label comment" type="text" sortOrder="30" showInDefault="1" canRestore="1">
-                    <label>Frequency Penalty</label>
-                    <comment>From -2.0 to 2.0: How much to discourage word reuse in the response.</comment>
-                </field>
-                <field id="presence_penalty" translate="label comment" type="text" sortOrder="40" showInDefault="1" canRestore="1">
-                    <label>Presence Penalty</label>
-                    <comment>From -2.0 to 2.0: How much to encourage word variety in the response.</comment>
-                </field>
-                <field id="context_value_max_length" translate="label comment" type="text" sortOrder="50" showInDefault="1" canRestore="1">
-                    <label>Product Context Max Value Length</label>
-                    <comment><![CDATA[Maximum character length for each product attribute value included as AI context. Set to 0 to disable truncation.]]></comment>
-                    <validate>validate-zero-or-greater validate-digits</validate>
-                </field>
+        <section id="ai_integration" translate="label" type="text" sortOrder="900"
+                 showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>AI Integration</label>
+            <tab>service</tab>
+            <resource>Magento_Backend::ai_integration</resource>
+            <group id="catalog_ai" translate="label" sortOrder="30"
+                   showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>AI Data Enrichment</label>
+                <group id="settings" translate="label" sortOrder="10" showInDefault="1">
+                    <label>Settings</label>
+                    <field id="active" translate="label" type="select" sortOrder="10" showInDefault="1" canRestore="1">
+                        <label>Enabled</label>
+                        <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    </field>
+                    <field id="async" translate="label" type="select" sortOrder="20" showInDefault="1" canRestore="1">
+                        <label>Asynchronous enrichment</label>
+                        <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    </field>
+                    <field id="enrichment_cache" translate="label comment" type="select" sortOrder="22"
+                           showInDefault="1" canRestore="1">
+                        <label>Enrichment Cache</label>
+                        <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                        <comment><![CDATA[When enabled, tracks enrichment results by prompt hash to avoid duplicate API calls.]]></comment>
+                    </field>
+                    <field id="approval_workflow" translate="label comment" type="select" sortOrder="24"
+                           showInDefault="1" canRestore="1">
+                        <label>Approval Workflow</label>
+                        <source_model>MageOS\CatalogDataAI\Model\Config\Source\ApprovalMode</source_model>
+                        <comment><![CDATA[Controls whether AI-generated values are applied immediately or held for admin review.]]></comment>
+                        <depends>
+                            <field id="ai_integration/catalog_ai/settings/enrichment_cache">1</field>
+                        </depends>
+                    </field>
+                    <field id="openai_organization_id" translate="label comment" sortOrder="30"
+                           showInDefault="1" canRestore="1">
+                        <label>OpenAI Organization ID</label>
+                    </field>
+                    <field id="openai_key" translate="label comment" type="obscure" sortOrder="40"
+                           showInDefault="1" canRestore="1">
+                        <label>OpenAI API key</label>
+                        <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    </field>
+                    <field id="openai_project_id" translate="label" sortOrder="50" showInDefault="1" canRestore="1">
+                        <label>OpenAI Project ID</label>
+                    </field>
+                    <field id="openai_model" translate="label comment" type="select" sortOrder="60"
+                           showInDefault="1" canRestore="1">
+                        <label>OpenAI API Model</label>
+                        <source_model>MageOS\CatalogDataAI\Model\Config\Source\OpenAIModel</source_model>
+                        <comment>Insert api key and organization ID and save to see options. Refer to the documentation to understand which model you should select: https://platform.openai.com/docs/models/overview</comment>
+                    </field>
+                    <field id="openai_max_tokens" translate="label comment" type="text" sortOrder="70"
+                           showInDefault="1" canRestore="1">
+                        <label>OpenAI API Max Tokens</label>
+                    </field>
+                </group>
+                <group id="product" translate="label" sortOrder="20"
+                       showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Product Fields Auto-Generation</label>
+                    <fieldset_css>catalogai-prompt-fields</fieldset_css>
+                    <comment>
+                        <![CDATA[Use {{attribute_code}} to insert product data, for example {{name}} for the product name.
+                        <br />
+                        To enrich a meta attribute, the corresponding default value (mask) must be removed, see <a href="https://experienceleague.adobe.com/docs/commerce-admin/catalog/products/product-workspace.html#edit-the-placeholder-value">Edit the placeholder value</a>]]>
+                    </comment>
+                    <field id="attribute_prompts" translate="label comment" sortOrder="10"
+                           showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Attribute Prompts</label>
+                        <frontend_model>MageOS\CatalogDataAI\Block\Adminhtml\Form\Field\AttributePrompts</frontend_model>
+                        <backend_model>Magento\Config\Model\Config\Backend\Serialized\ArraySerialized</backend_model>
+                        <comment>Select an attribute and write a prompt or choose a recommendation. Choosing a recommendation replaces only that row’s prompt. You can edit it before saving.</comment>
+                    </field>
+                </group>
+                <group id="advanced" translate="label" sortOrder="30"
+                       showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Advanced Settings</label>
+                    <field id="system_prompt" translate="label comment" type="textarea" sortOrder="10"
+                           showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>System Prompt</label>
+                    </field>
+                    <field id="temperature" translate="label comment" type="select" sortOrder="20"
+                           showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Temperature</label>
+                        <options>
+                            <option label="0.0 (most precise)">0</option>
+                            <option label="0.1">0.1</option>
+                            <option label="0.2">0.2</option>
+                            <option label="0.3">0.3</option>
+                            <option label="0.4">0.4</option>
+                            <option label="0.5 (varied)">0.5</option>
+                            <option label="0.6">0.6</option>
+                            <option label="0.7">0.7</option>
+                            <option label="0.8">0.8</option>
+                            <option label="0.9">0.9</option>
+                            <option label="1.0 (most creative)">1</option>
+                        </options>
+                    </field>
+                    <field id="frequency_penalty" translate="label comment" type="text" sortOrder="30"
+                           showInDefault="1" canRestore="1">
+                        <label>Frequency Penalty</label>
+                        <comment>From -2.0 to 2.0: How much to discourage word reuse in the response.</comment>
+                    </field>
+                    <field id="presence_penalty" translate="label comment" type="text" sortOrder="40"
+                           showInDefault="1" canRestore="1">
+                        <label>Presence Penalty</label>
+                        <comment>From -2.0 to 2.0: How much to encourage word variety in the response.</comment>
+                    </field>
+                    <field id="context_value_max_length" translate="label comment" type="text" sortOrder="50"
+                           showInDefault="1" canRestore="1">
+                        <label>Product Context Max Value Length</label>
+                        <comment><![CDATA[Maximum character length for each product attribute value included as AI context. Set to 0 to disable truncation.]]></comment>
+                        <validate>validate-zero-or-greater validate-digits</validate>
+                    </field>
+                </group>
             </group>
         </section>
     </system>

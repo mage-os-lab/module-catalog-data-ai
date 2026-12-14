@@ -11,21 +11,23 @@ use Magento\Store\Model\ScopeInterface;
 
 class Config
 {
-    public const XML_PATH_ENRICH_ENABLED = 'catalog_ai/settings/active';
-    public const XML_PATH_USE_ASYNC = 'catalog_ai/settings/async';
-    public const XML_PATH_ENRICHMENT_CACHE = 'catalog_ai/settings/enrichment_cache';
-    public const XML_PATH_APPROVAL_WORKFLOW = 'catalog_ai/settings/approval_workflow';
-    public const XML_PATH_OPENAI_ORGANIZATION_ID = 'catalog_ai/settings/openai_organization_id';
-    public const XML_PATH_OPENAI_API_KEY = 'catalog_ai/settings/openai_key';
-    public const XML_PATH_OPENAI_PROJECT_ID = 'catalog_ai/settings/openai_project_id';
-    public const XML_PATH_OPENAI_API_MODEL = 'catalog_ai/settings/openai_model';
-    public const XML_PATH_OPENAI_API_MAX_TOKENS = 'catalog_ai/settings/openai_max_tokens';
-    public const XML_PATH_OPENAI_API_ADVANCED_SYSTEM_PROMPT = 'catalog_ai/advanced/system_prompt';
-    public const XML_PATH_OPENAI_API_ADVANCED_TEMPERATURE = 'catalog_ai/advanced/temperature';
-    public const XML_PATH_OPENAI_API_ADVANCED_FREQUENCY_PENALTY = 'catalog_ai/advanced/frequency_penalty';
-    public const XML_PATH_OPENAI_API_ADVANCED_PRESENCE_PENALTY = 'catalog_ai/advanced/presence_penalty';
-    public const XML_PATH_CONTEXT_VALUE_MAX_LENGTH = 'catalog_ai/advanced/context_value_max_length';
-    public const XML_PATH_PRODUCT_ATTRIBUTE_PROMPTS = 'catalog_ai/product/attribute_prompts';
+    private const CONFIG_PATH = 'ai_integration/catalog_ai/';
+
+    public const XML_PATH_ENRICH_ENABLED = self::CONFIG_PATH . 'settings/active';
+    public const XML_PATH_USE_ASYNC = self::CONFIG_PATH . 'settings/async';
+    public const XML_PATH_ENRICHMENT_CACHE = self::CONFIG_PATH . 'settings/enrichment_cache';
+    public const XML_PATH_APPROVAL_WORKFLOW = self::CONFIG_PATH . 'settings/approval_workflow';
+    public const XML_PATH_OPENAI_ORGANIZATION_ID = self::CONFIG_PATH . 'settings/openai_organization_id';
+    public const XML_PATH_OPENAI_API_KEY = self::CONFIG_PATH . 'settings/openai_key';
+    public const XML_PATH_OPENAI_PROJECT_ID = self::CONFIG_PATH . 'settings/openai_project_id';
+    public const XML_PATH_OPENAI_API_MODEL = self::CONFIG_PATH . 'settings/openai_model';
+    public const XML_PATH_OPENAI_API_MAX_TOKENS = self::CONFIG_PATH . 'settings/openai_max_tokens';
+    public const XML_PATH_OPENAI_API_ADVANCED_SYSTEM_PROMPT = self::CONFIG_PATH . 'advanced/system_prompt';
+    public const XML_PATH_OPENAI_API_ADVANCED_TEMPERATURE = self::CONFIG_PATH . 'advanced/temperature';
+    public const XML_PATH_OPENAI_API_ADVANCED_FREQUENCY_PENALTY = self::CONFIG_PATH . 'advanced/frequency_penalty';
+    public const XML_PATH_OPENAI_API_ADVANCED_PRESENCE_PENALTY = self::CONFIG_PATH . 'advanced/presence_penalty';
+    public const XML_PATH_CONTEXT_VALUE_MAX_LENGTH = self::CONFIG_PATH . 'advanced/context_value_max_length';
+    public const XML_PATH_PRODUCT_ATTRIBUTE_PROMPTS = self::CONFIG_PATH . 'product/attribute_prompts';
 
     private array $attributePromptsMap = [];
 

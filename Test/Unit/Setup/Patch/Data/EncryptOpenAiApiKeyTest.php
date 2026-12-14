@@ -12,7 +12,6 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Encryption\KeyValidator;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
-use MageOS\CatalogDataAI\Model\Config;
 use MageOS\CatalogDataAI\Setup\Patch\Data\EncryptOpenAiApiKey;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +44,7 @@ class EncryptOpenAiApiKeyTest extends TestCase
             ->willReturnSelf();
         $this->select->expects($this->once())
             ->method('where')
-            ->with('path = ?', Config::XML_PATH_OPENAI_API_KEY)
+            ->with('path = ?', 'catalog_ai/settings/openai_key')
             ->willReturnSelf();
         $this->connection->expects($this->once())
             ->method('fetchPairs')
