@@ -4,14 +4,66 @@ declare(strict_types=1);
 
 namespace MageOS\CatalogDataAI\Model;
 
-use Magento\CatalogRule\Model\Rule\Condition\Combine;
+use Magento\CatalogRule\Model\Rule\Condition\CombineFactory;
+use Magento\Framework\Api\AttributeValueFactory;
+use Magento\Framework\Api\ExtensionAttributesFactory;
+use Magento\Framework\Data\Collection\AbstractDb;
+use Magento\Framework\Data\FormFactory;
+use Magento\Framework\Model\Context;
+use Magento\Framework\Model\ResourceModel\AbstractResource;
+use Magento\Framework\Registry;
+use Magento\Framework\Serialize\Serializer\Json;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Rule\Model\AbstractModel;
+use Magento\Rule\Model\Action\CollectionFactory as ActionCollectionFactory;
 use MageOS\CatalogDataAI\Api\Data\ExtractionRuleInterface;
 use MageOS\CatalogDataAI\Model\ResourceModel\ExtractionRule as ExtractionRuleResource;
 
 class ExtractionRule extends AbstractModel implements ExtractionRuleInterface
 {
     protected $_eventPrefix = 'mageos_catalogai_extraction_rule';
+
+    /**
+     * @param Context $context
+     * @param Registry $registry
+     * @param FormFactory $formFactory
+     * @param TimezoneInterface $localeDate
+     * @param CombineFactory $conditionFactory
+     * @param ActionCollectionFactory $actionFactory
+     * @param AbstractResource|null $resource
+     * @param AbstractDb|null $resourceCollection
+     * @param array $data
+     * @param ExtensionAttributesFactory|null $extensionFactory
+     * @param AttributeValueFactory|null $customAttributeFactory
+     * @param Json|null $serializer
+     */
+    public function __construct(
+        Context $context,
+        Registry $registry,
+        FormFactory $formFactory,
+        TimezoneInterface $localeDate,
+        private readonly CombineFactory $conditionFactory,
+        private readonly ActionCollectionFactory $actionFactory,
+        ?AbstractResource $resource = null,
+        ?AbstractDb $resourceCollection = null,
+        array $data = [],
+        ?ExtensionAttributesFactory $extensionFactory = null,
+        ?AttributeValueFactory $customAttributeFactory = null,
+        ?Json $serializer = null
+    ) {
+        parent::__construct(
+            $context,
+            $registry,
+            $formFactory,
+            $localeDate,
+            $resource,
+            $resourceCollection,
+            $data,
+            $extensionFactory,
+            $customAttributeFactory,
+            $serializer
+        );
+    }
 
     protected function _construct(): void
     {
@@ -20,12 +72,12 @@ class ExtractionRule extends AbstractModel implements ExtractionRuleInterface
 
     public function getConditionsInstance(): \Magento\Rule\Model\Condition\Combine
     {
-        return $this->_conditionFactory->create(Combine::class);
+        return $this->conditionFactory->create();
     }
 
     public function getActionsInstance(): \Magento\Rule\Model\Action\Collection
     {
-        return $this->_actionFactory->create(\Magento\Rule\Model\Action\Collection::class);
+        return $this->actionFactory->create();
     }
 
     public function getSourceAttributes(): array

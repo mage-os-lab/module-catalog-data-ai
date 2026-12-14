@@ -10,6 +10,7 @@ namespace MageOS\CatalogDataAI\Model;
 
 use MageOS\CatalogDataAI\Api\AiClientInterface;
 use OpenAI\Client;
+use OpenAI\Contracts\Resources\ChatContract;
 use OpenAI\Factory;
 use OpenAI\Responses\Meta\MetaInformation;
 
@@ -28,11 +29,53 @@ class OpenAiClient implements AiClientInterface
     }
 
     /**
+     * Get the chat resource shared by text generation and extraction.
+     *
+     * @return ChatContract
+     */
+    protected function getChat(): ChatContract
+    {
+        return $this->getClient()->chat();
+    }
+
+    /**
+     * Extract a single attribute value using JSON mode.
+     *
+     * @param string $prompt
+     * @return string|null
+     */
+    public function extract(string $prompt): ?string
+    {
+        $response = $this->getChat()->create([
+            'model' => $this->config->getApiModel(),
+            'temperature' => 0,
+            'max_completion_tokens' => 256,
+            'response_format' => ['type' => 'json_object'],
+            'messages' => [
+                [
+                    'role' => 'developer',
+                    'content' => 'Extract the requested value and return only a JSON object with a "value" key.',
+                ],
+                ['role' => 'user', 'content' => $prompt],
+            ],
+        ]);
+        $this->backoff($response->meta());
+
+        $decoded = json_decode($response->choices[0]->message->content ?? '', true);
+        $value = $decoded['value'] ?? null;
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        return is_scalar($value) && trim((string)$value) !== '' ? (string)$value : null;
+    }
+
+    /**
      * @inheritdoc
      */
     public function generate(string $systemPrompt, string $userPrompt): ?string
     {
-        $response = $this->getClient()->chat()->create([
+        $response = $this->getChat()->create([
             'model' => $this->config->getApiModel(),
             'temperature' => $this->config->getTemperature(),
             'frequency_penalty' => $this->config->getFrequencyPenalty(),
@@ -71,12 +114,12 @@ class OpenAiClient implements AiClientInterface
 
     public function backoff(MetaInformation $meta): void
     {
-        if ($meta->requestLimit->remaining < 1) {
+        if ($meta->requestLimit?->reset !== null && $meta->requestLimit->remaining < 1) {
             sleep($this->strToSeconds($meta->requestLimit->reset));
         }
         // 1 token ~= 0.75 word
         // do not use config value
-        if ($meta->tokenLimit->remaining < 1000) {
+        if ($meta->tokenLimit?->reset !== null && $meta->tokenLimit->remaining < 1000) {
             sleep($this->strToSeconds($meta->tokenLimit->reset));
         }
     }

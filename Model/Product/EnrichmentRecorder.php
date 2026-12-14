@@ -28,6 +28,8 @@ class EnrichmentRecorder
     }
 
     /**
+     * Find the recorded result for this attribute and store.
+     *
      * @param string $hash
      * @param string $attributeCode
      * @param int $storeId
@@ -39,6 +41,8 @@ class EnrichmentRecorder
     }
 
     /**
+     * Record generated text using the configured approval workflow.
+     *
      * @param int $productId
      * @param int $storeId
      * @param string $attributeCode
@@ -55,6 +59,42 @@ class EnrichmentRecorder
         string $parsedPrompt,
         string $generatedValue
     ): EnrichmentInterface {
+        $status = $this->config->isApprovalRequired()
+            ? EnrichmentInterface::STATUS_PENDING
+            : EnrichmentInterface::STATUS_APPROVED;
+
+        return $this->recordWithStatus(
+            $productId,
+            $storeId,
+            $attributeCode,
+            $promptHash,
+            $parsedPrompt,
+            $generatedValue,
+            $status
+        );
+    }
+
+    /**
+     * Persist a review record with its initial status.
+     *
+     * @param int $productId
+     * @param int $storeId
+     * @param string $attributeCode
+     * @param string $promptHash
+     * @param string $parsedPrompt
+     * @param string $generatedValue
+     * @param string $status
+     * @return EnrichmentInterface
+     */
+    public function recordWithStatus(
+        int $productId,
+        int $storeId,
+        string $attributeCode,
+        string $promptHash,
+        string $parsedPrompt,
+        string $generatedValue,
+        string $status
+    ): EnrichmentInterface {
         $enrichment = $this->enrichmentFactory->create();
         $enrichment->setProductId($productId);
         $enrichment->setStoreId($storeId);
@@ -62,12 +102,7 @@ class EnrichmentRecorder
         $enrichment->setPromptHash($promptHash);
         $enrichment->setParsedPrompt($parsedPrompt);
         $enrichment->setGeneratedValue($generatedValue);
-
-        if ($this->config->isApprovalRequired()) {
-            $enrichment->setStatus(EnrichmentInterface::STATUS_PENDING);
-        } else {
-            $enrichment->setStatus(EnrichmentInterface::STATUS_APPROVED);
-        }
+        $enrichment->setStatus($status);
 
         return $this->enrichmentRepository->save($enrichment);
     }
